@@ -77,6 +77,7 @@
   const LEVELS = {
     1: { resourceGoal: 3, minDefenders: 1, hazardInterval: 4.2, timeLimit: 120 },
     2: { resourceGoal: 6, minDefenders: 2, hazardInterval: 3.1, timeLimit: 120 },
+    3: { resourceGoal: 9, minDefenders: 2, hazardInterval: 2.4, timeLimit: 95 },
   };
 
   function getLevelConfig() {
@@ -1383,7 +1384,27 @@
 
   /** Applies level-specific resource locations, obstacles, and routes. */
   function applyLevelLayout(levelNum) {
-    if (levelNum >= 2) {
+    if (levelNum >= 3) {
+      state.resourceZones = [
+        { id: "SECTOR A", x: 760, y: 110, radius: 46, color: "#38bdf8" },
+        { id: "SECTOR B", x: 850, y: 235, radius: 48, color: "#34d399" },
+        { id: "SECTOR C", x: 805, y: 385, radius: 48, color: "#fbbf24" },
+        { id: "SECTOR D", x: 645, y: 455, radius: 44, color: "#c084fc" },
+      ];
+      state.resources = [
+        { id: "R-A", kind: "data", label: "DATA", x: 760, y: 110, radius: 13, amount: 5, maxAmount: 5, phase: 0.4, color: "#38bdf8" },
+        { id: "R-B", kind: "solar", label: "SOLAR", x: 850, y: 235, radius: 14, amount: 5, maxAmount: 5, phase: 1.8, color: "#34d399" },
+        { id: "R-C", kind: "ore", label: "ORE", x: 805, y: 385, radius: 14, amount: 6, maxAmount: 6, phase: 3.1, color: "#fbbf24" },
+        { id: "R-D", kind: "data", label: "CORE", x: 645, y: 455, radius: 13, amount: 5, maxAmount: 5, phase: 4.2, color: "#c084fc" },
+      ];
+      state.obstacles = [
+        { x: 335, y: 90, w: 62, h: 105, label: "WALL-01" },
+        { x: 445, y: 205, w: 80, h: 68, label: "ROCK-02" },
+        { x: 355, y: 355, w: 68, h: 92, label: "WALL-03" },
+        { x: 585, y: 120, w: 54, h: 58, label: "STORM-1", moving: true, baseY: 160, amp: 70, freq: 1.65, phase: 0.2 },
+        { x: 545, y: 325, w: 58, h: 58, label: "STORM-2", moving: true, baseY: 325, amp: 85, freq: 1.45, phase: 2.1 },
+      ];
+    } else if (levelNum === 2) {
       state.resourceZones = [
         { id: "SECTOR A", x: 765, y: 120, radius: 48, color: "#38bdf8" },
         { id: "SECTOR B", x: 830, y: 245, radius: 50, color: "#34d399" },
@@ -1473,7 +1494,7 @@
     if (effectsToggle) {
       effectsEnabled = effectsToggle.checked;
     }
-    if (phaseBadge) phaseBadge.textContent = `PHASE 17 • LVL ${currentLevel}`;
+    if (phaseBadge) phaseBadge.textContent = `PHASE 18 • LVL ${currentLevel}`;
     score = 0;
     remainingTime = cfg.timeLimit;
     levelCompleted = false;

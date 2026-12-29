@@ -1370,9 +1370,87 @@
     menuSettings.classList.toggle("hidden", panel !== "settings");
   }
 
+  /** Applies level-specific resource locations, obstacles, and routes. */
+  function applyLevelLayout(levelNum) {
+    if (levelNum >= 2) {
+      state.resourceZones = [
+        { id: "SECTOR A", x: 765, y: 120, radius: 48, color: "#38bdf8" },
+        { id: "SECTOR B", x: 830, y: 245, radius: 50, color: "#34d399" },
+        { id: "SECTOR C", x: 780, y: 375, radius: 50, color: "#fbbf24" },
+        { id: "SECTOR D", x: 645, y: 445, radius: 46, color: "#c084fc" },
+      ];
+      state.resources = [
+        { id: "R-A", kind: "data", label: "DATA", x: 765, y: 120, radius: 13, amount: 4, maxAmount: 4, phase: 0.4, color: "#38bdf8" },
+        { id: "R-B", kind: "solar", label: "SOLAR", x: 830, y: 245, radius: 14, amount: 5, maxAmount: 5, phase: 1.8, color: "#34d399" },
+        { id: "R-C", kind: "ore", label: "ORE", x: 780, y: 375, radius: 14, amount: 5, maxAmount: 5, phase: 3.1, color: "#fbbf24" },
+        { id: "R-D", kind: "data", label: "CORE", x: 645, y: 445, radius: 13, amount: 4, maxAmount: 4, phase: 4.2, color: "#c084fc" },
+      ];
+      state.obstacles = [
+        { x: 350, y: 100, w: 66, h: 112, label: "WALL-01" },
+        { x: 465, y: 215, w: 86, h: 72, label: "ROCK-02" },
+        { x: 375, y: 345, w: 74, h: 98, label: "WALL-03" },
+        { x: 600, y: 170, w: 56, h: 68, label: "DEBRIS" },
+        { x: 540, y: 335, w: 62, h: 62, label: "STORM" },
+      ];
+      state.routes = [
+        {
+          name: "Route A",
+          color: "rgba(56, 189, 248, 0.45)",
+          points: [
+            { x: 185, y: 248 },
+            { x: 295, y: 170 },
+            { x: 475, y: 82 },
+            { x: 645, y: 88 },
+            { x: 720, y: 120 },
+          ],
+        },
+        {
+          name: "Route B",
+          color: "rgba(52, 211, 153, 0.42)",
+          points: [
+            { x: 185, y: 270 },
+            { x: 325, y: 270 },
+            { x: 445, y: 312 },
+            { x: 605, y: 285 },
+            { x: 780, y: 245 },
+          ],
+        },
+        {
+          name: "Route C",
+          color: "rgba(251, 191, 36, 0.4)",
+          points: [
+            { x: 185, y: 292 },
+            { x: 300, y: 390 },
+            { x: 465, y: 470 },
+            { x: 600, y: 445 },
+            { x: 730, y: 375 },
+          ],
+        },
+      ];
+    } else {
+      state.resourceZones = [
+        { id: "SECTOR A", x: 775, y: 145, radius: 52, color: "#fbbf24" },
+        { id: "SECTOR B", x: 815, y: 275, radius: 56, color: "#fbbf24" },
+        { id: "SECTOR C", x: 755, y: 405, radius: 52, color: "#fbbf24" },
+      ];
+      state.resources = [
+        { id: "R-A", kind: "data", label: "DATA", x: 775, y: 145, radius: 13, amount: 4, maxAmount: 4, phase: 0.4, color: "#38bdf8" },
+        { id: "R-B", kind: "solar", label: "SOLAR", x: 815, y: 275, radius: 14, amount: 5, maxAmount: 5, phase: 1.8, color: "#34d399" },
+        { id: "R-C", kind: "ore", label: "ORE", x: 755, y: 405, radius: 14, amount: 6, maxAmount: 6, phase: 3.1, color: "#fbbf24" },
+      ];
+      state.obstacles = [
+        { x: 355, y: 110, w: 68, h: 110, label: "WALL-01" },
+        { x: 470, y: 225, w: 88, h: 72, label: "ROCK-02" },
+        { x: 380, y: 345, w: 76, h: 96, label: "WALL-03" },
+        { x: 605, y: 175, w: 54, h: 64, label: "DEBRIS" },
+      ];
+    }
+  }
+
   /** Connects the Play button to gameplay initialization. */
   function startGame(levelNum = currentLevel) {
     currentLevel = levelNum;
+    applyLevelLayout(currentLevel);
     const cfg = getLevelConfig();
     if (difficultySelect) {
       const diff = difficultySelect.value;
@@ -1384,7 +1462,7 @@
     if (effectsToggle) {
       effectsEnabled = effectsToggle.checked;
     }
-    if (phaseBadge) phaseBadge.textContent = `PHASE 15 • LVL ${currentLevel}`;
+    if (phaseBadge) phaseBadge.textContent = `PHASE 16 • LVL ${currentLevel}`;
     score = 0;
     remainingTime = cfg.timeLimit;
     levelCompleted = false;

@@ -693,6 +693,84 @@
     }
   }
 
+  /**
+   * Reusable Collision Utility Module
+   * Shared across all levels without duplicating geometry math.
+   */
+  const Collision = {
+    circleCircle(ax, ay, ar, bx, by, br) {
+      const dx = bx - ax;
+      const dy = by - ay;
+      const minDist = ar + br;
+      return dx * dx + dy * dy <= minDist * minDist;
+    },
+
+    circleRect(cx, cy, cr, rx, ry, rw, rh) {
+      const closestX = Math.max(rx, Math.min(cx, rx + rw));
+      const closestY = Math.max(ry, Math.min(cy, ry + rh));
+      const dx = cx - closestX;
+      const dy = cy - closestY;
+      return dx * dx + dy * dy < cr * cr;
+    },
+
+    resolveCircleRect(entity, rect) {
+      const closestX = Math.max(rect.x, Math.min(entity.x, rect.x + rect.w));
+      const closestY = Math.max(rect.y, Math.min(entity.y, rect.y + rect.h));
+      const dx = entity.x - closestX;
+      const dy = entity.y - closestY;
+      const distSq = dx * dx + dy * dy;
+      const r = entity.radius + 2;
+
+      if (distSq >= r * r) return false;
+
+      if (distSq > 0.0001) {
+        const dist = Math.sqrt(distSq);
+        const overlap = r - dist;
+        entity.x += (dx / dist) * overlap;
+        entity.y += (dy / dist) * overlap;
+      } else {
+        // Fallback push outward if center is inside the rectangle
+        entity.y = rect.y - r;
+      }
+      return true;
+    },
+
+    separateCircles(a, b) {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const minDist = a.radius + b.radius + 6;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq >= minDist * minDist || distSq < 0.0001) return false;
+
+      const dist = Math.sqrt(distSq);
+      const overlap = (minDist - dist) * 0.5;
+      const nx = dx / dist;
+      const ny = dy / dist;
+
+      a.x -= nx * overlap;
+      a.y -= ny * overlap;
+      b.x += nx * overlap;
+      b.y += ny * overlap;
+      return true;
+    },
+  };
+
+  /** Applies obstacle avoidance and drone-to-drone separation. */
+  function resolveAllCollisions() {
+    const drones = state.drones;
+    for (let i = 0; i < drones.length; i++) {
+      const d = drones[i];
+      for (const obs of state.obstacles) {
+        Collision.resolveCircleRect(d, obs);
+      }
+      for (let j = i + 1; j < drones.length; j++) {
+        Collision.separateCircles(d, drones[j]);
+      }
+      clampDroneToWorld(d);
+    }
+  }
+
   /** Moves a drone smoothly toward its destination at a constant speed. */
   function moveDrone(drone, dtSec) {
     if (!drone.active || !drone.destination) return;
@@ -819,6 +897,7 @@
       moveDrone(drone, dtSec);
       clampDroneToWorld(drone);
     }
+    resolveAllCollisions();
     state.base.protected = defenders > 0;
   }
 
@@ -994,7 +1073,7 @@
       // Check interception by defensive drones orbiting the base
       let intercepted = false;
       for (const d of defenders) {
-        if (Math.hypot(d.x - h.x, d.y - h.y) <= d.radius + h.radius + 18) {
+        if (Collision.circleCircle(d.x, d.y, d.radius + 18, h.x, h.y, h.radius)) {
           intercepted = true;
           break;
         }
@@ -1005,7 +1084,7 @@
       }
 
       // Hazard reaches the base
-      if (dist <= state.base.radius + h.radius) {
+      if (Collision.circleCircle(state.base.x, state.base.y, state.base.radius, h.x, h.y, h.radius)) {
         const dmg = defenders.length === 0 ? 12 : defenders.length === 1 ? 5 : 2;
         updateBaseHealth(-dmg);
         state.hazards.splice(i, 1);

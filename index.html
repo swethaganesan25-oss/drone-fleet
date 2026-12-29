@@ -14,7 +14,7 @@
       <div class="brand">
         <span class="status-dot" aria-hidden="true"></span>
         <h1>DRONE FLEET</h1>
-        <span class="phase-badge">PHASE 24 • LVL 1</span>
+        <span class="phase-badge">PHASE 25 • LVL 1</span>
       </div>
 
       <div class="hud-stats">
@@ -105,6 +105,19 @@
             <button id="btnNextLevel" class="menu-btn menu-btn-primary" type="button">NEXT LEVEL</button>
             <button id="btnReplay" class="menu-btn" type="button">PLAY AGAIN</button>
             <button id="btnReturnMenu" class="menu-btn" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pauseOverlay" class="menu-overlay hidden" role="dialog" aria-modal="true" aria-label="Game Paused">
+        <div class="menu-card">
+          <p class="menu-eyebrow">MISSION ON HOLD</p>
+          <h2 class="menu-title">PAUSED</h2>
+          <p class="menu-desc">Resume when ready, restart the current level, or return to the main menu.</p>
+          <div class="menu-actions">
+            <button id="btnResumeOverlay" class="menu-btn menu-btn-primary" type="button">RESUME</button>
+            <button id="btnRestartOverlay" class="menu-btn" type="button">RESTART LEVEL</button>
+            <button id="btnPauseMenu" class="menu-btn" type="button">MAIN MENU</button>
           </div>
         </div>
       </div>

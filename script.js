@@ -68,6 +68,10 @@
   const btnNextLevel = document.getElementById("btnNextLevel");
   const btnReplay = document.getElementById("btnReplay");
   const btnReturnMenu = document.getElementById("btnReturnMenu");
+  const pauseOverlay = document.getElementById("pauseOverlay");
+  const btnResumeOverlay = document.getElementById("btnResumeOverlay");
+  const btnRestartOverlay = document.getElementById("btnRestartOverlay");
+  const btnPauseMenu = document.getElementById("btnPauseMenu");
   const phaseBadge = document.querySelector(".phase-badge");
 
   let gameStarted = false;
@@ -1406,6 +1410,7 @@
     if (!gameStarted || levelCompleted) return;
     isPaused = !isPaused;
     if (btnPause) btnPause.textContent = isPaused ? "Resume" : "Pause";
+    if (pauseOverlay) pauseOverlay.classList.toggle("hidden", !isPaused);
     statusText.textContent = isPaused ? "PAUSED" : `LEVEL ${currentLevel} ACTIVE`;
   }
 
@@ -1421,17 +1426,6 @@
     drawEffects(state.effects);
     drawDrones(state.drones, time);
     if (gameStarted || levelCompleted) drawLevelObjectives();
-    if (isPaused) {
-      ctx.save();
-      ctx.fillStyle = "rgba(4, 8, 18, 0.55)";
-      ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-      ctx.fillStyle = "#f8fafc";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.font = '700 32px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText("PAUSED", WORLD.width / 2, WORLD.height / 2);
-      ctx.restore();
-    }
   }
 
   /** Animates dynamic obstacles (such as the Level 2 moving STORM hazard). */
@@ -1622,11 +1616,12 @@
     if (effectsToggle) {
       effectsEnabled = effectsToggle.checked;
     }
-    if (phaseBadge) phaseBadge.textContent = `PHASE 24 • LVL ${currentLevel}`;
+    if (phaseBadge) phaseBadge.textContent = `PHASE 25 • LVL ${currentLevel}`;
     score = 0;
     defenseBonusAwarded = false;
     isPaused = false;
     if (btnPause) btnPause.textContent = "Pause";
+    if (pauseOverlay) pauseOverlay.classList.add("hidden");
     remainingTime = cfg.timeLimit;
     if (timerText) {
       timerText.textContent = formatTime(remainingTime);
@@ -1665,6 +1660,24 @@
     }
     if (btnPause) btnPause.addEventListener("click", togglePause);
     if (btnReset) btnReset.addEventListener("click", () => startGame(currentLevel));
+    if (btnResumeOverlay) btnResumeOverlay.addEventListener("click", togglePause);
+    if (btnRestartOverlay) btnRestartOverlay.addEventListener("click", () => startGame(currentLevel));
+    if (btnPauseMenu) {
+      btnPauseMenu.addEventListener("click", () => {
+        gameStarted = false;
+        isPaused = false;
+        if (pauseOverlay) pauseOverlay.classList.add("hidden");
+        if (btnPause) btnPause.textContent = "Pause";
+        showMenuPanel("main");
+        if (menuOverlay) menuOverlay.classList.remove("hidden");
+        statusText.textContent = "AWAITING LAUNCH";
+      });
+    }
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" || e.key.toLowerCase() === "p") {
+        togglePause();
+      }
+    });
     if (btnPlay) btnPlay.addEventListener("click", () => startGame(1));
     if (btnInstructions) btnInstructions.addEventListener("click", () => showMenuPanel("instructions"));
     if (btnSettings) btnSettings.addEventListener("click", () => showMenuPanel("settings"));

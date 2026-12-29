@@ -86,6 +86,7 @@
   let gameStarted = false;
   let isPaused = false;
   let levelCompleted = false;
+  const keysPressed = new Set();
   let effectsEnabled = true;
   let hazardInterval = 4.2;
   let currentLevel = 1;
@@ -1167,11 +1168,35 @@
     updateSelectionUI();
   }
 
-  /** Updates all drones (smooth movement, protection orbit, bounds clamping, and base pulse decay). */
+  /** Updates all drones (smooth movement, manual steering, protection orbit, bounds clamping). */
   function updateDrones(dtSec) {
     if (state.base.deliveryFlash > 0) {
       state.base.deliveryFlash = Math.max(0, state.base.deliveryFlash - dtSec * 2.2);
     }
+
+    // Manual keyboard steering (WASD / Arrow keys) for the selected drone
+    const selected = getSelectedDrone();
+    if (selected && gameStarted && !isPaused) {
+      let mx = 0;
+      let my = 0;
+      if (keysPressed.has("ArrowUp") || keysPressed.has("w")) my -= 1;
+      if (keysPressed.has("ArrowDown") || keysPressed.has("s")) my += 1;
+      if (keysPressed.has("ArrowLeft") || keysPressed.has("a")) mx -= 1;
+      if (keysPressed.has("ArrowRight") || keysPressed.has("d")) mx += 1;
+      if (mx !== 0 || my !== 0) {
+        const len = Math.hypot(mx, my);
+        selected.active = true;
+        selected.missionState = "manual";
+        selected.task = "Manual";
+        selected.destination = null;
+        selected.x += (mx / len) * selected.speed * 1.15 * dtSec;
+        selected.y += (my / len) * selected.speed * 1.15 * dtSec;
+        selected.angle = Math.atan2(my, mx);
+        selected.moving = true;
+        updateSelectionUI();
+      }
+    }
+
     let defenders = 0;
     for (const drone of state.drones) {
       if (drone.active && drone.missionState === "protect") {
@@ -1822,9 +1847,38 @@
       });
     }
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" || e.key.toLowerCase() === "p") {
+      const k = e.key.toLowerCase();
+      if (k === "escape" || k === "p") {
         togglePause();
+        return;
       }
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
+        e.preventDefault();
+        keysPressed.add(e.key);
+        return;
+      }
+      if (["w", "a", "s", "d"].includes(k)) {
+        keysPressed.add(k);
+        return;
+      }
+      if (["1", "2", "3", "4"].includes(k)) {
+        const idx = Number(k) - 1;
+        if (state.drones[idx]) {
+          selectedDroneId = state.drones[idx].id;
+          SoundFX.play("select");
+          updateSelectionUI();
+        }
+        return;
+      }
+      if (k === "c" && gameStarted && !isPaused) {
+        assignDroneTask(getSelectedDrone(), "collect");
+      } else if (k === "e" && gameStarted && !isPaused) {
+        assignDroneTask(getSelectedDrone(), "protect");
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      keysPressed.delete(e.key);
+      keysPressed.delete(e.key.toLowerCase());
     });
     if (btnPlay) btnPlay.addEventListener("click", () => startGame(unlockedLevel));
     if (btnLevels) btnLevels.addEventListener("click", () => showMenuPanel("levels"));

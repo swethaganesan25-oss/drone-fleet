@@ -1229,6 +1229,54 @@
       }
       moveDrone(drone, dtSec);
       clampDroneToWorld(drone);
+
+      // Reliable proximity pickup & deposit (works for both auto-assigned and manual steering)
+      if (drone.active && drone.missionState !== "protect") {
+        if (drone.cargo === 0) {
+          const hitRes = state.resources.find(
+            (r) =>
+              r.amount > 0 &&
+              Collision.circleCircle(drone.x, drone.y, drone.radius + 8, r.x, r.y, r.radius + 8)
+          );
+          if (hitRes) {
+            hitRes.amount = Math.max(0, hitRes.amount - 1);
+            drone.cargo = 1;
+            drone.cargoKind = hitRes.kind;
+            drone.targetResourceId = hitRes.id;
+            drone.missionState = "toBase";
+            drone.task = "Returning";
+            drone.destination = { x: state.base.x, y: state.base.y };
+            drone.arrived = false;
+            SoundFX.play("collect");
+            spawnEffect(hitRes.x, hitRes.y, hitRes.color, 8);
+          }
+        } else if (
+          drone.cargo > 0 &&
+          Collision.circleCircle(
+            drone.x,
+            drone.y,
+            drone.radius + 6,
+            state.base.x,
+            state.base.y,
+            state.base.radius + 6
+          )
+        ) {
+          depositToBase(drone.cargoKind, drone.cargo);
+          drone.cargo = 0;
+          drone.cargoKind = null;
+          const nextRes = state.resources.find((r) => r.id === drone.targetResourceId && r.amount > 0);
+          if (nextRes) {
+            drone.missionState = "toResource";
+            drone.task = `To ${nextRes.label[0]}${nextRes.label.slice(1).toLowerCase()}`;
+            drone.destination = { x: nextRes.x, y: nextRes.y };
+            drone.arrived = false;
+          } else {
+            drone.missionState = "idle";
+            drone.task = "Complete";
+            drone.destination = null;
+          }
+        }
+      }
     }
     resolveAllCollisions();
     state.base.protected = defenders > 0;

@@ -709,17 +709,17 @@
       }
       ctx.restore();
 
-      // Border
-      ctx.strokeStyle = "rgba(248, 113, 113, 0.78)";
-      ctx.lineWidth = 1.8;
+      // Border (amber warning highlight for dynamic moving hazards)
+      ctx.strokeStyle = obs.moving ? "#fbbf24" : "rgba(248, 113, 113, 0.78)";
+      ctx.lineWidth = obs.moving ? 2.4 : 1.8;
       ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
 
       // Label
-      ctx.fillStyle = "#fca5a5";
+      ctx.fillStyle = obs.moving ? "#fde68a" : "#fca5a5";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(obs.label, obs.x + obs.w / 2, obs.y + obs.h / 2);
+      ctx.fillText(obs.moving ? `⚠ ${obs.label}` : obs.label, obs.x + obs.w / 2, obs.y + obs.h / 2);
     }
     ctx.restore();
   }
@@ -1325,10 +1325,21 @@
     if (gameStarted || levelCompleted) drawLevelObjectives();
   }
 
+  /** Animates dynamic obstacles (such as the Level 2 moving STORM hazard). */
+  function updateObstacles(dtSec) {
+    for (const obs of state.obstacles) {
+      if (!obs.moving) continue;
+      obs.phase = (obs.phase || 0) + dtSec * obs.freq;
+      obs.y = obs.baseY + Math.sin(obs.phase) * obs.amp;
+      obs.y = Math.max(24, Math.min(WORLD.height - obs.h - 24, obs.y));
+    }
+  }
+
   /** Updates all simulation state cleanly before rendering. */
   function update(dtSec) {
     if (!gameStarted) return;
     updateTimerHUD(dtSec);
+    updateObstacles(dtSec);
     updateDrones(dtSec);
     updateHazards(dtSec);
     updateEffects(dtSec);
@@ -1390,7 +1401,7 @@
         { x: 465, y: 215, w: 86, h: 72, label: "ROCK-02" },
         { x: 375, y: 345, w: 74, h: 98, label: "WALL-03" },
         { x: 600, y: 170, w: 56, h: 68, label: "DEBRIS" },
-        { x: 540, y: 335, w: 62, h: 62, label: "STORM" },
+        { x: 540, y: 310, w: 62, h: 62, label: "STORM", moving: true, baseY: 310, amp: 85, freq: 1.4, phase: 0 },
       ];
       state.routes = [
         {
@@ -1462,7 +1473,7 @@
     if (effectsToggle) {
       effectsEnabled = effectsToggle.checked;
     }
-    if (phaseBadge) phaseBadge.textContent = `PHASE 16 • LVL ${currentLevel}`;
+    if (phaseBadge) phaseBadge.textContent = `PHASE 17 • LVL ${currentLevel}`;
     score = 0;
     remainingTime = cfg.timeLimit;
     levelCompleted = false;

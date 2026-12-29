@@ -21,6 +21,7 @@
 
   let score = 0;
   let remainingTime = 120; // 2:00 mission countdown
+  let defenseBonusAwarded = false;
 
   function formatTime(sec) {
     const clamped = Math.max(0, Math.ceil(sec));
@@ -201,7 +202,7 @@
     }
     state.base.storage = collectedResources.total;
     state.base.deliveryFlash = 1;
-    updateScoreHUD(amount * 100);
+    updateScoreHUD(amount * 100 * currentLevel);
     spawnEffect(state.base.x, state.base.y, "#34d399", 10);
     updateResourceHUD();
   }
@@ -1205,7 +1206,7 @@
         }
       }
       if (intercepted) {
-        updateScoreHUD(50);
+        updateScoreHUD(50 * currentLevel);
         spawnEffect(h.x, h.y, "#38bdf8", 10);
         state.hazards.splice(i, 1);
         continue;
@@ -1301,6 +1302,13 @@
     const defenders = state.drones.filter(
       (d) => d.active && d.missionState === "protect"
     ).length;
+
+    // One-time protection bonus (cannot be duplicated by toggling assignments)
+    if (!defenseBonusAwarded && defenders >= cfg.minDefenders) {
+      defenseBonusAwarded = true;
+      updateScoreHUD(150 * currentLevel);
+    }
+
     const quotasMet =
       collectedResources.solar >= q.solar &&
       collectedResources.ore >= q.ore &&
@@ -1313,6 +1321,9 @@
     ) {
       levelCompleted = true;
       gameStarted = false;
+      const timeBonus = Math.round(remainingTime * 5);
+      const hpBonus = Math.round(state.base.health * 3);
+      updateScoreHUD(timeBonus + hpBonus);
       const titleEl = levelCompleteOverlay?.querySelector(".menu-title");
       if (titleEl) {
         titleEl.textContent = LEVELS[currentLevel + 1]
@@ -1320,7 +1331,7 @@
           : "VICTORY — FLEET COMPLETE";
       }
       if (completeSummary) {
-        completeSummary.textContent = `Score: ${score} • Resources: ${collectedResources.total} • Base HP: ${Math.round(
+        completeSummary.textContent = `Final Score: ${score} (Time +${timeBonus}, HP +${hpBonus}) • Resources: ${collectedResources.total} • Base HP: ${Math.round(
           (state.base.health / state.base.maxHealth) * 100
         )}%`;
       }
@@ -1534,8 +1545,9 @@
     if (effectsToggle) {
       effectsEnabled = effectsToggle.checked;
     }
-    if (phaseBadge) phaseBadge.textContent = `PHASE 21 • LVL ${currentLevel}`;
+    if (phaseBadge) phaseBadge.textContent = `PHASE 22 • LVL ${currentLevel}`;
     score = 0;
+    defenseBonusAwarded = false;
     remainingTime = cfg.timeLimit;
     levelCompleted = false;
     state.base.health = state.base.maxHealth;

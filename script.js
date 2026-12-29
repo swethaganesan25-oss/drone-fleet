@@ -49,6 +49,21 @@
   }
   const btnCollect = document.getElementById("btnCollect");
   const btnProtect = document.getElementById("btnProtect");
+  const menuOverlay = document.getElementById("menuOverlay");
+  const menuMain = document.getElementById("menuMain");
+  const menuInstructions = document.getElementById("menuInstructions");
+  const menuSettings = document.getElementById("menuSettings");
+  const btnPlay = document.getElementById("btnPlay");
+  const btnInstructions = document.getElementById("btnInstructions");
+  const btnSettings = document.getElementById("btnSettings");
+  const btnBackFromInstructions = document.getElementById("btnBackFromInstructions");
+  const btnBackFromSettings = document.getElementById("btnBackFromSettings");
+  const difficultySelect = document.getElementById("difficultySelect");
+  const effectsToggle = document.getElementById("effectsToggle");
+
+  let gameStarted = false;
+  let effectsEnabled = true;
+  let hazardInterval = 4.2;
 
   let selectedDroneId = "D-01";
 
@@ -251,7 +266,7 @@
 
   /** Spawns a lightweight burst effect for collection, delivery, or interception feedback. */
   function spawnEffect(x, y, color, count = 8) {
-    if (state.effects.length > 120) return;
+    if (!effectsEnabled || state.effects.length > 120) return;
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
       const speed = 28 + Math.random() * 55;
@@ -1120,7 +1135,7 @@
   function updateHazards(dtSec) {
     state.hazardTimer -= dtSec;
     if (state.hazardTimer <= 0) {
-      state.hazardTimer = 4.2;
+      state.hazardTimer = hazardInterval;
       const spawnY = 80 + Math.random() * (WORLD.height - 160);
       state.hazards.push({
         x: WORLD.width - 18,
@@ -1213,6 +1228,7 @@
 
   /** Updates all simulation state cleanly before rendering. */
   function update(dtSec) {
+    if (!gameStarted) return;
     updateTimerHUD(dtSec);
     updateDrones(dtSec);
     updateHazards(dtSec);
@@ -1246,10 +1262,45 @@
     requestAnimationFrame(gameLoop);
   }
 
+  /** Shows a specific sub-panel inside the main menu overlay. */
+  function showMenuPanel(panel) {
+    if (!menuMain || !menuInstructions || !menuSettings) return;
+    menuMain.classList.toggle("hidden", panel !== "main");
+    menuInstructions.classList.toggle("hidden", panel !== "instructions");
+    menuSettings.classList.toggle("hidden", panel !== "settings");
+  }
+
+  /** Connects the Play button to gameplay initialization. */
+  function startGame() {
+    if (difficultySelect) {
+      const diff = difficultySelect.value;
+      hazardInterval = diff === "easy" ? 5.8 : diff === "hard" ? 2.8 : 4.2;
+    }
+    if (effectsToggle) {
+      effectsEnabled = effectsToggle.checked;
+    }
+    score = 0;
+    remainingTime = 120;
+    state.base.health = state.base.maxHealth;
+    state.base.storage = 0;
+    state.hazards.length = 0;
+    state.effects.length = 0;
+    state.hazardTimer = 2.0;
+    updateBaseHealth(0);
+    updateScoreHUD(0);
+    initFleet();
+    updateSelectionUI();
+    updateActiveDronesHUD();
+    gameStarted = true;
+    if (menuOverlay) menuOverlay.classList.add("hidden");
+    statusText.textContent = "MISSION ACTIVE";
+  }
+
   function init() {
     initFleet();
     resizeCanvas();
     updateSelectionUI();
+    updateActiveDronesHUD();
     window.addEventListener("resize", resizeCanvas);
     canvas.addEventListener("click", handleCanvasClick);
     if (btnCollect) {
@@ -1258,7 +1309,12 @@
     if (btnProtect) {
       btnProtect.addEventListener("click", () => assignDroneTask(getSelectedDrone(), "protect"));
     }
-    statusText.textContent = `FLEET READY (${state.drones.length} DRONES)`;
+    if (btnPlay) btnPlay.addEventListener("click", startGame);
+    if (btnInstructions) btnInstructions.addEventListener("click", () => showMenuPanel("instructions"));
+    if (btnSettings) btnSettings.addEventListener("click", () => showMenuPanel("settings"));
+    if (btnBackFromInstructions) btnBackFromInstructions.addEventListener("click", () => showMenuPanel("main"));
+    if (btnBackFromSettings) btnBackFromSettings.addEventListener("click", () => showMenuPanel("main"));
+    statusText.textContent = "AWAITING LAUNCH";
     requestAnimationFrame(gameLoop);
   }
 

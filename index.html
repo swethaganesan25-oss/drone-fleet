@@ -14,7 +14,7 @@
       <div class="brand">
         <span class="status-dot" aria-hidden="true"></span>
         <h1>DRONE FLEET</h1>
-        <span class="phase-badge">PHASE 12</span>
+        <span class="phase-badge">PHASE 13</span>
       </div>
 
       <div class="hud-stats">
@@ -49,6 +49,50 @@
       <canvas id="gameCanvas" width="960" height="540" aria-label="Drone Fleet 2D Game Canvas">
         Your browser does not support the HTML5 Canvas element.
       </canvas>
+
+      <div id="menuOverlay" class="menu-overlay" role="dialog" aria-modal="true" aria-label="Drone Fleet Main Menu">
+        <div class="menu-card">
+          <p class="menu-eyebrow">TACTICAL COMMAND SYSTEM</p>
+          <h2 class="menu-title">DRONE FLEET</h2>
+          <p class="menu-desc">
+            Command an autonomous squad of drones. Harvest valuable resources from outer sectors while defending HQ BASE from incoming hazards.
+          </p>
+
+          <div id="menuMain" class="menu-actions">
+            <button id="btnPlay" class="menu-btn menu-btn-primary" type="button">PLAY</button>
+            <button id="btnInstructions" class="menu-btn" type="button">INSTRUCTIONS</button>
+            <button id="btnSettings" class="menu-btn" type="button">SETTINGS</button>
+          </div>
+
+          <div id="menuInstructions" class="menu-panel hidden">
+            <h3>MISSION BRIEFING</h3>
+            <ul>
+              <li><strong>Objective:</strong> Collect resources and keep HQ BASE operational until the timer ends.</li>
+              <li><strong>Select Drone:</strong> Click any drone directly on the canvas to select it.</li>
+              <li><strong>Assign Tasks:</strong> Use <em>Collect Resources</em> to harvest Data, Solar, and Ore, or <em>Protect Base</em> to orbit and intercept hazards.</li>
+              <li><strong>Balance Strategy:</strong> Mix defenders and collectors—unprotected bases take heavy damage, while over-defending stops resource intake.</li>
+            </ul>
+            <button id="btnBackFromInstructions" class="menu-btn" type="button">BACK</button>
+          </div>
+
+          <div id="menuSettings" class="menu-panel hidden">
+            <h3>SETTINGS</h3>
+            <label class="setting-row">
+              <span>Difficulty</span>
+              <select id="difficultySelect">
+                <option value="easy">Easy</option>
+                <option value="normal" selected>Normal</option>
+                <option value="hard">Hard</option>
+              </select>
+            </label>
+            <label class="setting-row">
+              <span>Particle Effects</span>
+              <input id="effectsToggle" type="checkbox" checked />
+            </label>
+            <button id="btnBackFromSettings" class="menu-btn" type="button">BACK</button>
+          </div>
+        </div>
+      </div>
     </main>
 
     <footer class="footer-bar">

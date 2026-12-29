@@ -12,6 +12,7 @@
   const fpsCounter = document.getElementById("fpsCounter");
   const statusText = document.getElementById("statusText");
   const resourceCounter = document.getElementById("resourceCounter");
+  const baseHealthText = document.getElementById("baseHealthText");
 
   // Logical game world dimensions (16:9 aspect ratio)
   const WORLD = {
@@ -106,12 +107,49 @@
     resourceCounter.textContent = `RESOURCES: ${collectedResources.total} (S:${collectedResources.solar} O:${collectedResources.ore} D:${collectedResources.data})`;
   }
 
+  /** Reusable function to update base health and refresh the HUD. */
+  function updateBaseHealth(delta) {
+    const base = state.base;
+    base.health = Math.max(0, Math.min(base.maxHealth, base.health + delta));
+    if (baseHealthText) {
+      const pct = Math.round((base.health / base.maxHealth) * 100);
+      baseHealthText.textContent = `BASE HP: ${pct}%`;
+      baseHealthText.style.color =
+        pct > 60 ? "#34d399" : pct > 30 ? "#fbbf24" : "#f87171";
+    }
+  }
+
+  /** Reusable function to deposit resources into base storage. */
+  function depositToBase(kind, amount = 1) {
+    collectedResources.total += amount;
+    if (kind && Object.prototype.hasOwnProperty.call(collectedResources, kind)) {
+      collectedResources[kind] += amount;
+    }
+    state.base.storage = collectedResources.total;
+    state.base.deliveryFlash = 1;
+    updateResourceHUD();
+  }
+
+  /** Returns the current base status summary. */
+  function getBaseStatus() {
+    const pct = Math.round((state.base.health / state.base.maxHealth) * 100);
+    if (pct <= 0) return "DESTROYED";
+    if (pct < 35) return "CRITICAL";
+    if (pct < 70) return "DAMAGED";
+    return "OPERATIONAL";
+  }
+
   const state = {
     base: {
       x: 135,
       y: WORLD.height / 2,
       radius: 46,
       color: "#34d399",
+      health: 100,
+      maxHealth: 100,
+      storage: 0,
+      protected: true,
+      deliveryFlash: 0,
     },
     resourceZones: [
       { id: "SECTOR A", x: 775, y: 145, radius: 52, color: "#fbbf24" },
@@ -432,14 +470,20 @@
     ctx.restore();
   }
 
-  /** Draws the home command base station and docking zone. */
+  /** Draws the central player base with structure, health bar, storage, and shield status. */
   function drawBase(base, time) {
     const pulse = 1 + Math.sin(time * 0.0025) * 0.05;
+    const hpRatio = Math.max(0, Math.min(1, base.health / base.maxHealth));
+    const hpColor = hpRatio > 0.6 ? "#34d399" : hpRatio > 0.3 ? "#fbbf24" : "#f87171";
 
     ctx.save();
-    // Outer docking ring
-    ctx.strokeStyle = "rgba(52, 211, 153, 0.35)";
-    ctx.lineWidth = 2;
+    // Outer docking / protection ring
+    ctx.strokeStyle = base.deliveryFlash > 0.05
+      ? `rgba(251, 191, 36, ${0.4 + base.deliveryFlash * 0.5})`
+      : base.protected
+      ? "rgba(56, 189, 248, 0.38)"
+      : "rgba(52, 211, 153, 0.3)";
+    ctx.lineWidth = base.deliveryFlash > 0.05 ? 3 : 2;
     ctx.setLineDash([10, 6]);
     ctx.beginPath();
     ctx.arc(base.x, base.y, base.radius * 1.52 * pulse, 0, Math.PI * 2);
@@ -453,19 +497,19 @@
       8,
       base.x,
       base.y,
-      base.radius * 1.4
+      base.radius * 1.45
     );
-    glow.addColorStop(0, "rgba(52, 211, 153, 0.32)");
-    glow.addColorStop(1, "rgba(52, 211, 153, 0)");
+    glow.addColorStop(0, base.deliveryFlash > 0.05 ? "rgba(251, 191, 36, 0.42)" : "rgba(52, 211, 153, 0.3)");
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(base.x, base.y, base.radius * 1.4, 0, Math.PI * 2);
+    ctx.arc(base.x, base.y, base.radius * 1.45, 0, Math.PI * 2);
     ctx.fill();
 
     // Hexagonal command hub
     ctx.fillStyle = "#0f172a";
-    ctx.strokeStyle = base.color;
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = hpColor;
+    ctx.lineWidth = 2.8;
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
       const angle = (Math.PI / 3) * i - Math.PI / 6;
@@ -485,11 +529,38 @@
     ctx.arc(base.x, base.y, base.radius * 0.58, 0, Math.PI * 2);
     ctx.stroke();
 
+    // Core label & storage count
     ctx.fillStyle = "#ecfdf5";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText("HQ BASE", base.x, base.y);
+    ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText("HQ BASE", base.x, base.y - 6);
+    ctx.fillStyle = "#fbbf24";
+    ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(`STORED: ${base.storage}`, base.x, base.y + 9);
+
+    // Health bar above the base
+    const barW = 86;
+    const barH = 8;
+    const barX = base.x - barW / 2;
+    const barY = base.y - base.radius - 22;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+    ctx.fillRect(barX, barY, barW, barH);
+    ctx.fillStyle = hpColor;
+    ctx.fillRect(barX + 1, barY + 1, (barW - 2) * hpRatio, barH - 2);
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.5)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX, barY, barW, barH);
+
+    // Status caption below the base
+    ctx.fillStyle = hpColor;
+    ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
+    ctx.textBaseline = "top";
+    ctx.fillText(
+      `HP ${Math.round(hpRatio * 100)}% • ${getBaseStatus()}`,
+      base.x,
+      base.y + base.radius + 10
+    );
     ctx.restore();
   }
 
@@ -596,11 +667,9 @@
 
     if (drone.missionState === "toBase") {
       if (drone.cargo > 0 && drone.cargoKind) {
-        collectedResources.total += drone.cargo;
-        collectedResources[drone.cargoKind] += drone.cargo;
+        depositToBase(drone.cargoKind, drone.cargo);
         drone.cargo = 0;
         drone.cargoKind = null;
-        updateResourceHUD();
       }
       const res = state.resources.find((r) => r.id === drone.targetResourceId);
       if (res && res.amount > 0) {
@@ -643,8 +712,11 @@
     drone.arrived = false;
   }
 
-  /** Updates all drones (smooth movement, bounds clamping, and orientation). */
+  /** Updates all drones (smooth movement, bounds clamping, and base pulse decay). */
   function updateDrones(dtSec) {
+    if (state.base.deliveryFlash > 0) {
+      state.base.deliveryFlash = Math.max(0, state.base.deliveryFlash - dtSec * 2.2);
+    }
     for (const drone of state.drones) {
       moveDrone(drone, dtSec);
       clampDroneToWorld(drone);

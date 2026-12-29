@@ -13,6 +13,11 @@
   const statusText = document.getElementById("statusText");
   const resourceCounter = document.getElementById("resourceCounter");
   const baseHealthText = document.getElementById("baseHealthText");
+  const selectedDroneText = document.getElementById("selectedDroneText");
+  const btnCollect = document.getElementById("btnCollect");
+  const btnProtect = document.getElementById("btnProtect");
+
+  let selectedDroneId = "D-01";
 
   // Logical game world dimensions (16:9 aspect ratio)
   const WORLD = {
@@ -712,15 +717,106 @@
     drone.arrived = false;
   }
 
-  /** Updates all drones (smooth movement, bounds clamping, and base pulse decay). */
+  /** Returns the currently selected drone object. */
+  function getSelectedDrone() {
+    return state.drones.find((d) => d.id === selectedDroneId) || state.drones[0] || null;
+  }
+
+  /** Updates the command bar UI to reflect the selected drone and its assigned task. */
+  function updateSelectionUI() {
+    const drone = getSelectedDrone();
+    if (!drone) return;
+    if (selectedDroneText) {
+      selectedDroneText.textContent = `Selected: ${drone.id} (${drone.role}) — ${drone.task}`;
+    }
+    const isProtect = drone.missionState === "protect";
+    const isCollect =
+      drone.missionState === "toResource" || drone.missionState === "toBase";
+    if (btnCollect) btnCollect.classList.toggle("active", isCollect);
+    if (btnProtect) btnProtect.classList.toggle("active", isProtect);
+  }
+
+  /** Assigns a drone to either "collect" (resource gathering) or "protect" (base defense). */
+  function assignDroneTask(drone, mode) {
+    if (!drone) return;
+    drone.active = true;
+    drone.arrived = false;
+
+    if (mode === "protect") {
+      drone.missionState = "protect";
+      drone.task = "Protecting";
+      drone.cargo = 0;
+      drone.cargoKind = null;
+      drone.destination = { x: state.base.x, y: state.base.y };
+      drone.orbitAngle = Math.atan2(drone.y - state.base.y, drone.x - state.base.x);
+      updateSelectionUI();
+      return;
+    }
+
+    if (mode === "collect") {
+      let target = state.resources.find(
+        (r) => r.id === drone.targetResourceId && r.amount > 0
+      );
+      if (!target) {
+        target = state.resources.find((r) => r.amount > 0);
+      }
+      if (target) {
+        drone.targetResourceId = target.id;
+        drone.missionState = "toResource";
+        drone.task = `To ${target.label[0]}${target.label.slice(1).toLowerCase()}`;
+        drone.destination = { x: target.x, y: target.y };
+      } else {
+        drone.missionState = "idle";
+        drone.task = "Depleted";
+        drone.destination = null;
+      }
+      updateSelectionUI();
+    }
+  }
+
+  /** Handles clicking on the canvas to select an individual drone. */
+  function handleCanvasClick(event) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = WORLD.width / rect.width;
+    const scaleY = WORLD.height / rect.height;
+    const x = (event.clientX - rect.left) * scaleX;
+    const y = (event.clientY - rect.top) * scaleY;
+
+    let closest = null;
+    let bestDist = 30;
+    for (const drone of state.drones) {
+      const dist = Math.hypot(drone.x - x, drone.y - y);
+      if (dist < bestDist) {
+        bestDist = dist;
+        closest = drone;
+      }
+    }
+
+    if (closest) {
+      selectedDroneId = closest.id;
+      updateSelectionUI();
+    }
+  }
+
+  /** Updates all drones (smooth movement, protection orbit, bounds clamping, and base pulse decay). */
   function updateDrones(dtSec) {
     if (state.base.deliveryFlash > 0) {
       state.base.deliveryFlash = Math.max(0, state.base.deliveryFlash - dtSec * 2.2);
     }
+    let defenders = 0;
     for (const drone of state.drones) {
+      if (drone.active && drone.missionState === "protect") {
+        defenders += 1;
+        drone.orbitAngle = (drone.orbitAngle || 0) + dtSec * 1.15;
+        const orbitR = state.base.radius * 1.52;
+        const tx = state.base.x + Math.cos(drone.orbitAngle) * orbitR;
+        const ty = state.base.y + Math.sin(drone.orbitAngle) * orbitR;
+        drone.destination = { x: tx, y: ty };
+      }
       moveDrone(drone, dtSec);
       clampDroneToWorld(drone);
     }
+    state.base.protected = defenders > 0;
   }
 
   /** Renders a single drone with its role-specific hull shape and status badge. */
@@ -737,6 +833,18 @@
       ctx.beginPath();
       ctx.moveTo(drone.x, hoverY);
       ctx.lineTo(drone.destination.x, drone.destination.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Selection ring for the currently selected drone
+    if (drone.id === selectedDroneId) {
+      ctx.save();
+      ctx.strokeStyle = "#f8fafc";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(drone.x, hoverY, r + 9, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -819,7 +927,12 @@
     );
 
     ctx.font = '600 9px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = drone.active ? drone.color : "#64748b";
+    ctx.fillStyle =
+      drone.missionState === "protect"
+        ? "#38bdf8"
+        : drone.active
+        ? drone.color
+        : "#64748b";
     ctx.fillText(drone.task.toUpperCase(), drone.x, hoverY + r + 17);
     ctx.restore();
   }
@@ -871,7 +984,15 @@
   function init() {
     initFleet();
     resizeCanvas();
+    updateSelectionUI();
     window.addEventListener("resize", resizeCanvas);
+    canvas.addEventListener("click", handleCanvasClick);
+    if (btnCollect) {
+      btnCollect.addEventListener("click", () => assignDroneTask(getSelectedDrone(), "collect"));
+    }
+    if (btnProtect) {
+      btnProtect.addEventListener("click", () => assignDroneTask(getSelectedDrone(), "protect"));
+    }
     statusText.textContent = `FLEET READY (${state.drones.length} DRONES)`;
     requestAnimationFrame(gameLoop);
   }

@@ -14,7 +14,7 @@
         <h1>DRONE FLEET</h1>
       </div>
       <div class="hud-meta">
-        <span>PHASE 7</span>
+        <span>PHASE 8</span>
         <span class="separator">|</span>
         <span id="baseHealthText">BASE HP: 100%</span>
         <span class="separator">|</span>
@@ -31,7 +31,11 @@
     </main>
 
     <footer class="footer-bar">
-      <span>HTML5 Canvas 2D Development Environment</span>
+      <div class="command-controls">
+        <span id="selectedDroneText">Selected: D-01 (Scout)</span>
+        <button id="btnCollect" class="cmd-btn cmd-collect" type="button">Collect Resources</button>
+        <button id="btnProtect" class="cmd-btn cmd-protect" type="button">Protect Base</button>
+      </div>
       <span id="fpsCounter">FPS: --</span>
     </footer>
   </div>

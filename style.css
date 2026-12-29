@@ -103,8 +103,61 @@ body {
 
 #gameCanvas {
   display: block;
+  cursor: pointer;
   background: #060a12;
   border: 1px solid rgba(56, 189, 248, 0.35);
   border-radius: 12px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 30px rgba(56, 189, 248, 0.08);
+}
+
+.command-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#selectedDroneText {
+  color: var(--text-primary);
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.cmd-btn {
+  padding: 5px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: #1e293b;
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.cmd-btn:hover {
+  transform: translateY(-1px);
+}
+
+.cmd-collect {
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.cmd-collect:hover,
+.cmd-collect.active {
+  background: rgba(251, 191, 36, 0.22);
+  border-color: #fbbf24;
+}
+
+.cmd-protect {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+.cmd-protect:hover,
+.cmd-protect.active {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
 }

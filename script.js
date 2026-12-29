@@ -57,6 +57,10 @@
   const menuInstructions = document.getElementById("menuInstructions");
   const menuSettings = document.getElementById("menuSettings");
   const btnPlay = document.getElementById("btnPlay");
+  const btnLevels = document.getElementById("btnLevels");
+  const menuLevels = document.getElementById("menuLevels");
+  const levelGrid = document.getElementById("levelGrid");
+  const btnBackFromLevels = document.getElementById("btnBackFromLevels");
   const btnInstructions = document.getElementById("btnInstructions");
   const btnSettings = document.getElementById("btnSettings");
   const btnBackFromInstructions = document.getElementById("btnBackFromInstructions");
@@ -85,6 +89,52 @@
   let effectsEnabled = true;
   let hazardInterval = 4.2;
   let currentLevel = 1;
+  let unlockedLevel = 1;
+  let completedLevels = {};
+
+  function loadProgress() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("droneFleetProgress") || "{}");
+      if (saved.unlockedLevel) unlockedLevel = Math.max(1, Math.min(4, saved.unlockedLevel));
+      if (saved.completedLevels && typeof saved.completedLevels === "object") {
+        completedLevels = saved.completedLevels;
+      }
+    } catch (_) {
+      // Ignore storage errors in restricted environments
+    }
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(
+        "droneFleetProgress",
+        JSON.stringify({ unlockedLevel, completedLevels })
+      );
+    } catch (_) {
+      // Ignore storage errors
+    }
+  }
+
+  function renderLevelSelect() {
+    if (!levelGrid) return;
+    levelGrid.innerHTML = "";
+    for (let lvl = 1; lvl <= 4; lvl++) {
+      const btn = document.createElement("button");
+      const unlocked = lvl <= unlockedLevel;
+      const done = Boolean(completedLevels[lvl]);
+      btn.type = "button";
+      btn.className = `level-card-btn${done ? " completed" : ""}`;
+      btn.disabled = !unlocked;
+      btn.innerHTML = `
+        <span class="level-card-title">LEVEL ${lvl}</span>
+        <span class="level-card-status">${done ? "COMPLETED ✓" : unlocked ? "UNLOCKED" : "LOCKED"}</span>
+      `;
+      if (unlocked) {
+        btn.addEventListener("click", () => startGame(lvl));
+      }
+      levelGrid.appendChild(btn);
+    }
+  }
 
   // Progressive difficulty balancing across all four playable levels
   const LEVELS = {
@@ -1386,6 +1436,12 @@
     ) {
       levelCompleted = true;
       gameStarted = false;
+      completedLevels[currentLevel] = true;
+      if (LEVELS[currentLevel + 1] && unlockedLevel < currentLevel + 1) {
+        unlockedLevel = currentLevel + 1;
+      }
+      saveProgress();
+      renderLevelSelect();
       SoundFX.play("complete");
       spawnEffect(state.base.x, state.base.y, "#34d399", 18);
       const timeBonus = Math.round(remainingTime * 5);
@@ -1508,8 +1564,10 @@
   function showMenuPanel(panel) {
     if (!menuMain || !menuInstructions || !menuSettings) return;
     menuMain.classList.toggle("hidden", panel !== "main");
+    if (menuLevels) menuLevels.classList.toggle("hidden", panel !== "levels");
     menuInstructions.classList.toggle("hidden", panel !== "instructions");
     menuSettings.classList.toggle("hidden", panel !== "settings");
+    if (panel === "levels") renderLevelSelect();
   }
 
   /** Applies level-specific resource locations, obstacles, and routes. */
@@ -1644,7 +1702,7 @@
     if (effectsToggle) {
       effectsEnabled = effectsToggle.checked;
     }
-    if (phaseBadge) phaseBadge.textContent = `PHASE 26 • LVL ${currentLevel}`;
+    if (phaseBadge) phaseBadge.textContent = `PHASE 27 • LVL ${currentLevel}`;
     score = 0;
     defenseBonusAwarded = false;
     isPaused = false;
@@ -1675,6 +1733,8 @@
   }
 
   function init() {
+    loadProgress();
+    renderLevelSelect();
     initFleet();
     resizeCanvas();
     updateSelectionUI();
@@ -1718,7 +1778,9 @@
         togglePause();
       }
     });
-    if (btnPlay) btnPlay.addEventListener("click", () => startGame(1));
+    if (btnPlay) btnPlay.addEventListener("click", () => startGame(unlockedLevel));
+    if (btnLevels) btnLevels.addEventListener("click", () => showMenuPanel("levels"));
+    if (btnBackFromLevels) btnBackFromLevels.addEventListener("click", () => showMenuPanel("main"));
     if (btnInstructions) btnInstructions.addEventListener("click", () => showMenuPanel("instructions"));
     if (btnSettings) btnSettings.addEventListener("click", () => showMenuPanel("settings"));
     if (btnBackFromInstructions) btnBackFromInstructions.addEventListener("click", () => showMenuPanel("main"));

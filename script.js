@@ -14,7 +14,39 @@
   const resourceCounter = document.getElementById("resourceCounter");
   const baseHealthText = document.getElementById("baseHealthText");
   const protectionText = document.getElementById("protectionText");
+  const scoreText = document.getElementById("scoreText");
+  const timerText = document.getElementById("timerText");
+  const activeDronesText = document.getElementById("activeDronesText");
   const selectedDroneText = document.getElementById("selectedDroneText");
+
+  let score = 0;
+  let remainingTime = 120; // 2:00 mission countdown
+
+  function formatTime(sec) {
+    const clamped = Math.max(0, Math.ceil(sec));
+    const m = String(Math.floor(clamped / 60)).padStart(2, "0");
+    const s = String(clamped % 60).padStart(2, "0");
+    return `${m}:${s}`;
+  }
+
+  function updateScoreHUD(points = 0) {
+    score += points;
+    if (scoreText) scoreText.textContent = String(score);
+  }
+
+  function updateTimerHUD(dtSec) {
+    remainingTime = Math.max(0, remainingTime - dtSec);
+    if (timerText) {
+      timerText.textContent = formatTime(remainingTime);
+      timerText.style.color = remainingTime <= 20 ? "#f87171" : "#e2e8f0";
+    }
+  }
+
+  function updateActiveDronesHUD() {
+    if (!activeDronesText) return;
+    const activeCount = state.drones.filter((d) => d.active).length;
+    activeDronesText.textContent = `${activeCount}/${state.drones.length}`;
+  }
   const btnCollect = document.getElementById("btnCollect");
   const btnProtect = document.getElementById("btnProtect");
 
@@ -110,7 +142,7 @@
 
   function updateResourceHUD() {
     if (!resourceCounter) return;
-    resourceCounter.textContent = `RESOURCES: ${collectedResources.total} (S:${collectedResources.solar} O:${collectedResources.ore} D:${collectedResources.data})`;
+    resourceCounter.textContent = `${collectedResources.total} (S${collectedResources.solar} O${collectedResources.ore} D${collectedResources.data})`;
   }
 
   /** Reusable function to update base health and refresh the HUD. */
@@ -119,7 +151,7 @@
     base.health = Math.max(0, Math.min(base.maxHealth, base.health + delta));
     if (baseHealthText) {
       const pct = Math.round((base.health / base.maxHealth) * 100);
-      baseHealthText.textContent = `BASE HP: ${pct}%`;
+      baseHealthText.textContent = `${pct}%`;
       baseHealthText.style.color =
         pct > 60 ? "#34d399" : pct > 30 ? "#fbbf24" : "#f87171";
     }
@@ -133,6 +165,7 @@
     }
     state.base.storage = collectedResources.total;
     state.base.deliveryFlash = 1;
+    updateScoreHUD(amount * 100);
     spawnEffect(state.base.x, state.base.y, "#34d399", 10);
     updateResourceHUD();
   }
@@ -537,8 +570,8 @@
     ctx.strokeStyle = base.deliveryFlash > 0.05
       ? `rgba(251, 191, 36, ${0.4 + base.deliveryFlash * 0.5})`
       : base.protected
-      ? "rgba(56, 189, 248, 0.38)"
-      : "rgba(52, 211, 153, 0.3)";
+        ? "rgba(56, 189, 248, 0.38)"
+        : "rgba(52, 211, 153, 0.3)";
     ctx.lineWidth = base.deliveryFlash > 0.05 ? 3 : 2;
     ctx.setLineDash([10, 6]);
     ctx.beginPath();
@@ -1062,8 +1095,8 @@
       drone.missionState === "protect"
         ? "#38bdf8"
         : drone.active
-        ? drone.color
-        : "#64748b";
+          ? drone.color
+          : "#64748b";
     ctx.fillText(drone.task.toUpperCase(), drone.x, hoverY + r + 17);
     ctx.restore();
   }
@@ -1105,7 +1138,7 @@
     );
     const prot = getProtectionStatus(defenders.length, collectors.length);
     if (protectionText) {
-      protectionText.textContent = `DEF: ${prot.label} (${defenders.length})`;
+      protectionText.textContent = `${prot.label} (${defenders.length})`;
       protectionText.style.color = prot.color;
     }
 
@@ -1128,6 +1161,7 @@
         }
       }
       if (intercepted) {
+        updateScoreHUD(50);
         spawnEffect(h.x, h.y, "#38bdf8", 10);
         state.hazards.splice(i, 1);
         continue;
@@ -1179,9 +1213,11 @@
 
   /** Updates all simulation state cleanly before rendering. */
   function update(dtSec) {
+    updateTimerHUD(dtSec);
     updateDrones(dtSec);
     updateHazards(dtSec);
     updateEffects(dtSec);
+    updateActiveDronesHUD();
   }
 
   function gameLoop(now) {

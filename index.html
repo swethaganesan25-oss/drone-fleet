@@ -1,28 +1,47 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Drone Fleet</title>
   <link rel="stylesheet" href="style.css" />
 </head>
+
 <body>
   <div class="app-shell">
     <header class="hud-bar">
       <div class="brand">
         <span class="status-dot" aria-hidden="true"></span>
         <h1>DRONE FLEET</h1>
+        <span class="phase-badge">PHASE 12</span>
       </div>
-      <div class="hud-meta">
-        <span>PHASE 11</span>
-        <span class="separator">|</span>
-        <span id="baseHealthText">BASE HP: 100%</span>
-        <span class="separator">|</span>
-        <span id="protectionText">DEF: UNPROTECTED</span>
-        <span class="separator">|</span>
-        <span id="resourceCounter">RESOURCES: 0</span>
-        <span class="separator">|</span>
-        <span id="statusText">CANVAS READY</span>
+
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <span id="scoreText" class="stat-value accent-cyan">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">RESOURCES</span>
+          <span id="resourceCounter" class="stat-value accent-amber">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">BASE HP</span>
+          <span id="baseHealthText" class="stat-value accent-emerald">100%</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">TIME</span>
+          <span id="timerText" class="stat-value">02:00</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">DEFENSE</span>
+          <span id="protectionText" class="stat-value accent-red">UNPROTECTED</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">DRONES</span>
+          <span id="activeDronesText" class="stat-value">3/4</span>
+        </div>
       </div>
     </header>
 
@@ -38,10 +57,15 @@
         <button id="btnCollect" class="cmd-btn cmd-collect" type="button">Collect Resources</button>
         <button id="btnProtect" class="cmd-btn cmd-protect" type="button">Protect Base</button>
       </div>
-      <span id="fpsCounter">FPS: --</span>
+      <div class="footer-meta">
+        <span id="statusText">CANVAS READY</span>
+        <span class="separator">|</span>
+        <span id="fpsCounter">FPS: --</span>
+      </div>
     </footer>
   </div>
 
   <script src="script.js"></script>
 </body>
+
 </html>

@@ -67,22 +67,85 @@ body {
 }
 
 .hud-bar h1 {
-  font-size: 1.05rem;
-  letter-spacing: 0.16em;
+  font-size: 1rem;
+  letter-spacing: 0.14em;
   font-weight: 700;
   color: var(--text-primary);
 }
 
-.hud-meta,
-.footer-bar {
-  font-size: 0.82rem;
+.phase-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
   letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: var(--accent-cyan);
+}
+
+.hud-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stat-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  min-width: 68px;
+}
+
+.stat-label {
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.stat-value {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.accent-cyan {
+  color: #38bdf8;
+}
+
+.accent-emerald {
+  color: #34d399;
+}
+
+.accent-amber {
+  color: #fbbf24;
+}
+
+.accent-red {
+  color: #f87171;
+}
+
+.footer-bar {
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
   color: var(--text-muted);
 }
 
-.hud-meta .separator {
-  margin: 0 8px;
-  opacity: 0.5;
+.footer-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.separator {
+  opacity: 0.45;
 }
 
 #statusText {

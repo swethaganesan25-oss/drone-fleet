@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drone Fleet</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hud-bar">
+      <div class="brand">
+        <span class="status-dot" aria-hidden="true"></span>
+        <h1>DRONE FLEET</h1>
+      </div>
+      <div class="hud-meta">
+        <span>PHASE 1</span>
+        <span class="separator">|</span>
+        <span id="statusText">CANVAS READY</span>
+      </div>
+    </header>
+
+    <main class="viewport">
+      <canvas id="gameCanvas" width="960" height="540" aria-label="Drone Fleet 2D Game Canvas">
+        Your browser does not support the HTML5 Canvas element.
+      </canvas>
+    </main>
+
+    <footer class="footer-bar">
+      <span>HTML5 Canvas 2D Development Environment</span>
+      <span id="fpsCounter">FPS: --</span>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

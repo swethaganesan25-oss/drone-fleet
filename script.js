@@ -11,6 +11,7 @@
   const ctx = canvas.getContext("2d");
   const fpsCounter = document.getElementById("fpsCounter");
   const statusText = document.getElementById("statusText");
+  const resourceCounter = document.getElementById("resourceCounter");
 
   // Logical game world dimensions (16:9 aspect ratio)
   const WORLD = {
@@ -92,6 +93,19 @@
     state.drones.push(drone);
     return drone;
   }
+  // Resource tracking
+  const collectedResources = {
+    total: 0,
+    solar: 0,
+    ore: 0,
+    data: 0,
+  };
+
+  function updateResourceHUD() {
+    if (!resourceCounter) return;
+    resourceCounter.textContent = `RESOURCES: ${collectedResources.total} (S:${collectedResources.solar} O:${collectedResources.ore} D:${collectedResources.data})`;
+  }
+
   const state = {
     base: {
       x: 135,
@@ -105,12 +119,9 @@
       { id: "SECTOR C", x: 755, y: 405, radius: 52, color: "#fbbf24" },
     ],
     resources: [
-      { x: 760, y: 135, radius: 11, phase: 0.4, color: "#fbbf24" },
-      { x: 792, y: 158, radius: 9, phase: 1.1, color: "#fde68a" },
-      { x: 808, y: 262, radius: 12, phase: 1.8, color: "#fbbf24" },
-      { x: 832, y: 288, radius: 9, phase: 2.5, color: "#fde68a" },
-      { x: 742, y: 396, radius: 11, phase: 3.1, color: "#fbbf24" },
-      { x: 770, y: 416, radius: 9, phase: 3.8, color: "#fde68a" },
+      { id: "R-A", kind: "data", label: "DATA", x: 775, y: 145, radius: 13, amount: 4, maxAmount: 4, phase: 0.4, color: "#38bdf8" },
+      { id: "R-B", kind: "solar", label: "SOLAR", x: 815, y: 275, radius: 14, amount: 5, maxAmount: 5, phase: 1.8, color: "#34d399" },
+      { id: "R-C", kind: "ore", label: "ORE", x: 755, y: 405, radius: 14, amount: 6, maxAmount: 6, phase: 3.1, color: "#fbbf24" },
     ],
     obstacles: [
       { x: 355, y: 110, w: 68, h: 110, label: "WALL-01" },
@@ -160,50 +171,78 @@
   // Initialize the fleet using reusable drone definitions
   function initFleet() {
     state.drones.length = 0;
-    spawnDrone({
+    collectedResources.total = 0;
+    collectedResources.solar = 0;
+    collectedResources.ore = 0;
+    collectedResources.data = 0;
+    updateResourceHUD();
+
+    const rA = state.resources[0];
+    const rB = state.resources[1];
+    const rC = state.resources[2];
+
+    const d1 = spawnDrone({
       id: "D-01",
       type: "scout",
       x: 245,
       y: 195,
-      task: "Recon",
+      task: "To Data",
       active: true,
-      destination: { x: 775, y: 145 },
+      destination: { x: rA.x, y: rA.y },
       angle: -0.35,
       phase: 0,
     });
-    spawnDrone({
+    d1.targetResourceId = rA.id;
+    d1.missionState = "toResource";
+    d1.cargo = 0;
+    d1.cargoKind = null;
+
+    const d2 = spawnDrone({
       id: "D-02",
       type: "carrier",
       x: 278,
       y: 270,
-      task: "Transport",
+      task: "To Solar",
       active: true,
-      destination: { x: 815, y: 275 },
+      destination: { x: rB.x, y: rB.y },
       angle: 0,
       phase: 1.2,
     });
-    spawnDrone({
+    d2.targetResourceId = rB.id;
+    d2.missionState = "toResource";
+    d2.cargo = 0;
+    d2.cargoKind = null;
+
+    const d3 = spawnDrone({
       id: "D-03",
       type: "harvester",
       x: 245,
       y: 345,
-      task: "Harvest",
+      task: "To Ore",
       active: true,
-      destination: { x: 755, y: 405 },
+      destination: { x: rC.x, y: rC.y },
       angle: 0.45,
       phase: 2.4,
     });
-    spawnDrone({
+    d3.targetResourceId = rC.id;
+    d3.missionState = "toResource";
+    d3.cargo = 0;
+    d3.cargoKind = null;
+
+    const d4 = spawnDrone({
       id: "D-04",
       type: "scout",
       x: 195,
       y: 145,
       task: "Idle",
       active: false,
-      destination: { x: 135, y: 270 },
+      destination: { x: state.base.x, y: state.base.y },
       angle: 0.1,
       phase: 3.1,
     });
+    d4.missionState = "idle";
+    d4.cargo = 0;
+    d4.cargoKind = null;
   }
 
   let lastTime = performance.now();
@@ -492,21 +531,25 @@
     ctx.restore();
   }
 
-  /** Draws collectible resource nodes inside collection zones. */
+  /** Draws collectible resource nodes with remaining amount indicators. */
   function drawResources(resources, time) {
     ctx.save();
     for (const res of resources) {
-      const bob = Math.sin(time * 0.004 + res.phase) * 2.5;
+      const depleted = res.amount <= 0;
+      const bob = depleted ? 0 : Math.sin(time * 0.004 + res.phase) * 2.5;
       const y = res.y + bob;
 
-      const glow = ctx.createRadialGradient(res.x, y, 2, res.x, y, res.radius * 2.3);
-      glow.addColorStop(0, "rgba(251, 191, 36, 0.45)");
-      glow.addColorStop(1, "rgba(251, 191, 36, 0)");
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(res.x, y, res.radius * 2.3, 0, Math.PI * 2);
-      ctx.fill();
+      if (!depleted) {
+        const glow = ctx.createRadialGradient(res.x, y, 2, res.x, y, res.radius * 2.4);
+        glow.addColorStop(0, res.color + "73");
+        glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(res.x, y, res.radius * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
+      ctx.globalAlpha = depleted ? 0.25 : 1;
       ctx.fillStyle = res.color;
       ctx.beginPath();
       ctx.moveTo(res.x, y - res.radius);
@@ -515,8 +558,62 @@
       ctx.lineTo(res.x - res.radius, y);
       ctx.closePath();
       ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Label & remaining count
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = depleted ? "#64748b" : "#f8fafc";
+      ctx.fillText(
+        depleted ? `${res.label}: EMPTY` : `${res.label}: ${res.amount}/${res.maxAmount}`,
+        res.x,
+        y + res.radius + 6
+      );
     }
     ctx.restore();
+  }
+
+  /** Handles drone arrival for the resource collection -> return -> deposit loop. */
+  function handleDroneArrival(drone) {
+    if (drone.missionState === "toResource") {
+      const res = state.resources.find((r) => r.id === drone.targetResourceId);
+      if (res && res.amount > 0) {
+        res.amount -= 1;
+        drone.cargo = 1;
+        drone.cargoKind = res.kind;
+        drone.missionState = "toBase";
+        drone.task = "Returning";
+        drone.destination = { x: state.base.x, y: state.base.y };
+        drone.arrived = false;
+        return;
+      }
+      drone.missionState = "idle";
+      drone.task = "Depleted";
+      drone.destination = null;
+      return;
+    }
+
+    if (drone.missionState === "toBase") {
+      if (drone.cargo > 0 && drone.cargoKind) {
+        collectedResources.total += drone.cargo;
+        collectedResources[drone.cargoKind] += drone.cargo;
+        drone.cargo = 0;
+        drone.cargoKind = null;
+        updateResourceHUD();
+      }
+      const res = state.resources.find((r) => r.id === drone.targetResourceId);
+      if (res && res.amount > 0) {
+        drone.missionState = "toResource";
+        drone.task = `To ${res.label[0]}${res.label.slice(1).toLowerCase()}`;
+        drone.destination = { x: res.x, y: res.y };
+        drone.arrived = false;
+      } else {
+        drone.missionState = "idle";
+        drone.task = "Complete";
+        drone.destination = null;
+      }
+    }
   }
 
   /** Moves a drone smoothly toward its destination at a constant speed. */
@@ -529,14 +626,11 @@
     const step = drone.speed * dtSec;
 
     if (distance <= step || distance < 1.5) {
-      // Snap cleanly to the destination and stop
       drone.x = drone.destination.x;
       drone.y = drone.destination.y;
       drone.moving = false;
-      if (!drone.arrived) {
-        drone.arrived = true;
-        drone.task = "Arrived";
-      }
+      drone.arrived = true;
+      handleDroneArrival(drone);
       return;
     }
 
@@ -646,7 +740,11 @@
     ctx.textBaseline = "top";
     ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
     ctx.fillStyle = drone.active ? "#e2e8f0" : "#94a3b8";
-    ctx.fillText(drone.id, drone.x, hoverY + r + 5);
+    ctx.fillText(
+      drone.cargo > 0 ? `${drone.id} [+1]` : drone.id,
+      drone.x,
+      hoverY + r + 5
+    );
 
     ctx.font = '600 9px "Segoe UI", system-ui, sans-serif';
     ctx.fillStyle = drone.active ? drone.color : "#64748b";

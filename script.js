@@ -50,6 +50,8 @@
   }
   const btnCollect = document.getElementById("btnCollect");
   const btnProtect = document.getElementById("btnProtect");
+  const btnPause = document.getElementById("btnPause");
+  const btnReset = document.getElementById("btnReset");
   const menuOverlay = document.getElementById("menuOverlay");
   const menuMain = document.getElementById("menuMain");
   const menuInstructions = document.getElementById("menuInstructions");
@@ -69,6 +71,7 @@
   const phaseBadge = document.querySelector(".phase-badge");
 
   let gameStarted = false;
+  let isPaused = false;
   let levelCompleted = false;
   let effectsEnabled = true;
   let hazardInterval = 4.2;
@@ -1343,6 +1346,14 @@
     }
   }
 
+  /** Toggles pause/resume without losing current timer or simulation state. */
+  function togglePause() {
+    if (!gameStarted || levelCompleted) return;
+    isPaused = !isPaused;
+    if (btnPause) btnPause.textContent = isPaused ? "Resume" : "Pause";
+    statusText.textContent = isPaused ? "PAUSED" : `LEVEL ${currentLevel} ACTIVE`;
+  }
+
   /** Renders all environment layers in depth order. */
   function render(time) {
     drawBackground(time);
@@ -1355,6 +1366,17 @@
     drawEffects(state.effects);
     drawDrones(state.drones, time);
     if (gameStarted || levelCompleted) drawLevelObjectives();
+    if (isPaused) {
+      ctx.save();
+      ctx.fillStyle = "rgba(4, 8, 18, 0.55)";
+      ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = '700 32px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText("PAUSED", WORLD.width / 2, WORLD.height / 2);
+      ctx.restore();
+    }
   }
 
   /** Animates dynamic obstacles (such as the Level 2 moving STORM hazard). */
@@ -1369,7 +1391,7 @@
 
   /** Updates all simulation state cleanly before rendering. */
   function update(dtSec) {
-    if (!gameStarted) return;
+    if (!gameStarted || isPaused) return;
     updateTimerHUD(dtSec);
     updateObstacles(dtSec);
     updateDrones(dtSec);
@@ -1545,10 +1567,16 @@
     if (effectsToggle) {
       effectsEnabled = effectsToggle.checked;
     }
-    if (phaseBadge) phaseBadge.textContent = `PHASE 22 • LVL ${currentLevel}`;
+    if (phaseBadge) phaseBadge.textContent = `PHASE 23 • LVL ${currentLevel}`;
     score = 0;
     defenseBonusAwarded = false;
+    isPaused = false;
+    if (btnPause) btnPause.textContent = "Pause";
     remainingTime = cfg.timeLimit;
+    if (timerText) {
+      timerText.textContent = formatTime(remainingTime);
+      timerText.style.color = "#e2e8f0";
+    }
     levelCompleted = false;
     state.base.health = state.base.maxHealth;
     state.base.storage = 0;
@@ -1580,6 +1608,8 @@
     if (btnProtect) {
       btnProtect.addEventListener("click", () => assignDroneTask(getSelectedDrone(), "protect"));
     }
+    if (btnPause) btnPause.addEventListener("click", togglePause);
+    if (btnReset) btnReset.addEventListener("click", () => startGame(currentLevel));
     if (btnPlay) btnPlay.addEventListener("click", () => startGame(1));
     if (btnInstructions) btnInstructions.addEventListener("click", () => showMenuPanel("instructions"));
     if (btnSettings) btnSettings.addEventListener("click", () => showMenuPanel("settings"));

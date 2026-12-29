@@ -972,8 +972,28 @@
       if (distSq > 0.0001) {
         const dist = Math.sqrt(distSq);
         const overlap = r - dist;
-        entity.x += (dx / dist) * overlap;
-        entity.y += (dy / dist) * overlap;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        entity.x += nx * overlap;
+        entity.y += ny * overlap;
+
+        // Smooth obstacle sliding: steer around flat faces toward the destination
+        if (entity.destination) {
+          const toX = entity.destination.x - entity.x;
+          const toY = entity.destination.y - entity.y;
+          const slideMag = entity.speed * 0.016;
+          if (Math.abs(nx) >= Math.abs(ny)) {
+            // Hit a vertical face -> slide up or down toward destination (or nearest corner)
+            const centerY = rect.y + rect.h * 0.5;
+            const dir = Math.abs(toY) > 6 ? Math.sign(toY) : entity.y < centerY ? -1 : 1;
+            entity.y += dir * slideMag;
+          } else {
+            // Hit a horizontal face -> slide left or right toward destination (or nearest corner)
+            const centerX = rect.x + rect.w * 0.5;
+            const dir = Math.abs(toX) > 6 ? Math.sign(toX) : entity.x < centerX ? -1 : 1;
+            entity.x += dir * slideMag;
+          }
+        }
       } else {
         // Fallback push outward if center is inside the rectangle
         entity.y = rect.y - r;

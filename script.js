@@ -133,6 +133,7 @@
     }
     state.base.storage = collectedResources.total;
     state.base.deliveryFlash = 1;
+    spawnEffect(state.base.x, state.base.y, "#34d399", 10);
     updateResourceHUD();
   }
 
@@ -212,7 +213,54 @@
     drones: [],
     hazards: [],
     hazardTimer: 2.5,
+    effects: [],
   };
+
+  /** Spawns a lightweight burst effect for collection, delivery, or interception feedback. */
+  function spawnEffect(x, y, color, count = 8) {
+    if (state.effects.length > 120) return;
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const speed = 28 + Math.random() * 55;
+      state.effects.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0.45 + Math.random() * 0.25,
+        maxLife: 0.7,
+        size: 2.2 + Math.random() * 2,
+        color,
+      });
+    }
+  }
+
+  /** Updates active particle effects. */
+  function updateEffects(dtSec) {
+    for (let i = state.effects.length - 1; i >= 0; i--) {
+      const fx = state.effects[i];
+      fx.x += fx.vx * dtSec;
+      fx.y += fx.vy * dtSec;
+      fx.vx *= 0.94;
+      fx.vy *= 0.94;
+      fx.life -= dtSec;
+      if (fx.life <= 0) state.effects.splice(i, 1);
+    }
+  }
+
+  /** Draws active particle effects. */
+  function drawEffects(effects) {
+    ctx.save();
+    for (const fx of effects) {
+      const alpha = Math.max(0, fx.life / fx.maxLife);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = fx.color;
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, fx.size * alpha + 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
 
   // Initialize the fleet using reusable drone definitions
   function initFleet() {
@@ -665,6 +713,7 @@
         drone.task = "Returning";
         drone.destination = { x: state.base.x, y: state.base.y };
         drone.arrived = false;
+        spawnEffect(res.x, res.y, res.color, 8);
         return;
       }
       drone.missionState = "idle";
@@ -1079,6 +1128,7 @@
         }
       }
       if (intercepted) {
+        spawnEffect(h.x, h.y, "#38bdf8", 10);
         state.hazards.splice(i, 1);
         continue;
       }
@@ -1087,6 +1137,7 @@
       if (Collision.circleCircle(state.base.x, state.base.y, state.base.radius, h.x, h.y, h.radius)) {
         const dmg = defenders.length === 0 ? 12 : defenders.length === 1 ? 5 : 2;
         updateBaseHealth(-dmg);
+        spawnEffect(h.x, h.y, "#f87171", 12);
         state.hazards.splice(i, 1);
       }
     }
@@ -1122,7 +1173,15 @@
     drawObstacles(state.obstacles);
     drawResources(state.resources, time);
     drawHazards(state.hazards, time);
+    drawEffects(state.effects);
     drawDrones(state.drones, time);
+  }
+
+  /** Updates all simulation state cleanly before rendering. */
+  function update(dtSec) {
+    updateDrones(dtSec);
+    updateHazards(dtSec);
+    updateEffects(dtSec);
   }
 
   function gameLoop(now) {
@@ -1131,8 +1190,7 @@
     // Clamp delta time so tab switches do not cause drones to teleport
     const dtSec = Math.min(dt, 100) / 1000;
 
-    updateDrones(dtSec);
-    updateHazards(dtSec);
+    update(dtSec);
     render(now);
 
     frameCount += 1;

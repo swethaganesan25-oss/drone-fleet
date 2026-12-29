@@ -884,6 +884,13 @@
 
   /** Handles drone arrival for the resource collection -> return -> deposit loop. */
   function handleDroneArrival(drone) {
+    if (drone.missionState === "manual") {
+      drone.task = "Holding";
+      drone.destination = null;
+      if (drone.id === selectedDroneId) updateSelectionUI();
+      return;
+    }
+
     if (drone.missionState === "toResource") {
       // Prevent picking up more than one unit or collecting from an empty node
       if (drone.cargo > 0) {
@@ -1093,7 +1100,7 @@
     }
   }
 
-  /** Handles clicking on the canvas to select an individual drone. */
+  /** Handles clicking on the canvas to select a drone or command the selected drone. */
   function handleCanvasClick(event) {
     const rect = canvas.getBoundingClientRect();
     const scaleX = WORLD.width / rect.width;
@@ -1101,6 +1108,7 @@
     const x = (event.clientX - rect.left) * scaleX;
     const y = (event.clientY - rect.top) * scaleY;
 
+    // 1. If clicking on a drone, select it
     let closest = null;
     let bestDist = 30;
     for (const drone of state.drones) {
@@ -1116,7 +1124,47 @@
       SoundFX.play("select");
       spawnEffect(closest.x, closest.y, "#38bdf8", 6);
       updateSelectionUI();
+      return;
     }
+
+    // 2. Otherwise command the currently selected drone
+    if (!gameStarted || isPaused) return;
+    const selected = getSelectedDrone();
+    if (!selected) return;
+
+    // Check if player clicked a resource node
+    const clickedRes = state.resources.find(
+      (r) => Math.hypot(r.x - x, r.y - y) <= r.radius + 22
+    );
+    if (clickedRes && clickedRes.amount > 0) {
+      selected.active = true;
+      selected.targetResourceId = clickedRes.id;
+      selected.missionState = "toResource";
+      selected.task = `To ${clickedRes.label[0]}${clickedRes.label.slice(1).toLowerCase()}`;
+      selected.destination = { x: clickedRes.x, y: clickedRes.y };
+      SoundFX.play("select");
+      spawnEffect(clickedRes.x, clickedRes.y, clickedRes.color, 6);
+      updateSelectionUI();
+      return;
+    }
+
+    // Check if player clicked HQ BASE -> Protect Base
+    if (Math.hypot(state.base.x - x, state.base.y - y) <= state.base.radius + 14) {
+      assignDroneTask(selected, "protect");
+      SoundFX.play("select");
+      spawnEffect(state.base.x, state.base.y, "#38bdf8", 6);
+      return;
+    }
+
+    // Otherwise move selected drone directly to the clicked point
+    selected.active = true;
+    selected.missionState = "manual";
+    selected.task = "Moving";
+    selected.destination = { x, y };
+    selected.arrived = false;
+    SoundFX.play("select");
+    spawnEffect(x, y, "#38bdf8", 6);
+    updateSelectionUI();
   }
 
   /** Updates all drones (smooth movement, protection orbit, bounds clamping, and base pulse decay). */

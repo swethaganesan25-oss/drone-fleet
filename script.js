@@ -62,19 +62,26 @@
   const effectsToggle = document.getElementById("effectsToggle");
   const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
   const completeSummary = document.getElementById("completeSummary");
+  const btnNextLevel = document.getElementById("btnNextLevel");
   const btnReplay = document.getElementById("btnReplay");
   const btnReturnMenu = document.getElementById("btnReturnMenu");
+  const phaseBadge = document.querySelector(".phase-badge");
 
   let gameStarted = false;
   let levelCompleted = false;
   let effectsEnabled = true;
   let hazardInterval = 4.2;
+  let currentLevel = 1;
 
-  // Level 1 two-step objectives
-  const LEVEL_1 = {
-    resourceGoal: 3,
-    minDefenders: 1,
+  // Level configurations reusing the same core systems
+  const LEVELS = {
+    1: { resourceGoal: 3, minDefenders: 1, hazardInterval: 4.2, timeLimit: 120 },
+    2: { resourceGoal: 6, minDefenders: 2, hazardInterval: 3.1, timeLimit: 120 },
   };
+
+  function getLevelConfig() {
+    return LEVELS[currentLevel] || LEVELS[2];
+  }
 
   let selectedDroneId = "D-01";
 
@@ -1224,63 +1231,83 @@
     ctx.restore();
   }
 
-  /** Draws a compact two-step Level 1 objective tracker in the top-left of the canvas. */
+  /** Draws a compact objective tracker with progress bars in the top-left corner. */
   function drawLevelObjectives() {
+    const cfg = getLevelConfig();
     const defenders = state.drones.filter(
       (d) => d.active && d.missionState === "protect"
     ).length;
-    const step1Done = collectedResources.total >= LEVEL_1.resourceGoal;
-    const step2Done = defenders >= LEVEL_1.minDefenders;
+    const resRatio = Math.min(1, collectedResources.total / cfg.resourceGoal);
+    const defRatio = Math.min(1, defenders / cfg.minDefenders);
+    const step1Done = resRatio >= 1;
+    const step2Done = defRatio >= 1;
 
     ctx.save();
-    ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+    ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.38)";
     ctx.lineWidth = 1;
-    ctx.fillRect(22, 36, 250, 56);
-    ctx.strokeRect(22, 36, 250, 56);
+    ctx.fillRect(22, 36, 260, 76);
+    ctx.strokeRect(22, 36, 260, 76);
 
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
     ctx.fillStyle = "#38bdf8";
-    ctx.fillText("LEVEL 1 OBJECTIVES", 32, 43);
+    ctx.fillText(`LEVEL ${currentLevel} OBJECTIVES`, 32, 43);
 
-    ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
+    // Step 1 text + progress bar
+    ctx.font = '600 10.5px "Segoe UI", system-ui, sans-serif';
     ctx.fillStyle = step1Done ? "#34d399" : "#e2e8f0";
     ctx.fillText(
-      `${step1Done ? "✓" : "○"} Step 1: Collect ${Math.min(collectedResources.total, LEVEL_1.resourceGoal)}/${LEVEL_1.resourceGoal} resources`,
+      `${step1Done ? "✓" : "○"} Collect ${Math.min(collectedResources.total, cfg.resourceGoal)}/${cfg.resourceGoal} resources`,
       32,
       58
     );
+    ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
+    ctx.fillRect(32, 72, 238, 5);
+    ctx.fillStyle = step1Done ? "#34d399" : "#fbbf24";
+    ctx.fillRect(32, 72, 238 * resRatio, 5);
 
+    // Step 2 text + progress bar
     ctx.fillStyle = step2Done ? "#34d399" : "#e2e8f0";
     ctx.fillText(
-      `${step2Done ? "✓" : "○"} Step 2: Assign ${Math.min(defenders, LEVEL_1.minDefenders)}/${LEVEL_1.minDefenders} base defender`,
+      `${step2Done ? "✓" : "○"} Assign ${Math.min(defenders, cfg.minDefenders)}/${cfg.minDefenders} base defender(s)`,
       32,
-      74
+      82
     );
+    ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
+    ctx.fillRect(32, 96, 238, 5);
+    ctx.fillStyle = step2Done ? "#34d399" : "#38bdf8";
+    ctx.fillRect(32, 96, 238 * defRatio, 5);
     ctx.restore();
   }
 
-  /** Checks if the player has completed both Level 1 objectives. */
+  /** Checks if the player has completed all objectives for the current level. */
   function checkLevelComplete() {
     if (!gameStarted || levelCompleted) return;
+    const cfg = getLevelConfig();
     const defenders = state.drones.filter(
       (d) => d.active && d.missionState === "protect"
     ).length;
     if (
-      collectedResources.total >= LEVEL_1.resourceGoal &&
-      defenders >= LEVEL_1.minDefenders
+      collectedResources.total >= cfg.resourceGoal &&
+      defenders >= cfg.minDefenders &&
+      state.base.health > 0
     ) {
       levelCompleted = true;
       gameStarted = false;
+      const titleEl = levelCompleteOverlay?.querySelector(".menu-title");
+      if (titleEl) titleEl.textContent = `LEVEL ${currentLevel} COMPLETE`;
       if (completeSummary) {
         completeSummary.textContent = `Score: ${score} • Resources: ${collectedResources.total} • Base HP: ${Math.round(
           (state.base.health / state.base.maxHealth) * 100
         )}%`;
       }
+      if (btnNextLevel) {
+        btnNextLevel.classList.toggle("hidden", !LEVELS[currentLevel + 1]);
+      }
       if (levelCompleteOverlay) levelCompleteOverlay.classList.remove("hidden");
-      statusText.textContent = "LEVEL 1 COMPLETE";
+      statusText.textContent = `LEVEL ${currentLevel} COMPLETE`;
     }
   }
 
@@ -1344,22 +1371,29 @@
   }
 
   /** Connects the Play button to gameplay initialization. */
-  function startGame() {
+  function startGame(levelNum = currentLevel) {
+    currentLevel = levelNum;
+    const cfg = getLevelConfig();
     if (difficultySelect) {
       const diff = difficultySelect.value;
-      hazardInterval = diff === "easy" ? 5.8 : diff === "hard" ? 2.8 : 4.2;
+      const mult = diff === "easy" ? 1.35 : diff === "hard" ? 0.7 : 1;
+      hazardInterval = cfg.hazardInterval * mult;
+    } else {
+      hazardInterval = cfg.hazardInterval;
     }
     if (effectsToggle) {
       effectsEnabled = effectsToggle.checked;
     }
+    if (phaseBadge) phaseBadge.textContent = `PHASE 15 • LVL ${currentLevel}`;
     score = 0;
-    remainingTime = 120;
+    remainingTime = cfg.timeLimit;
     levelCompleted = false;
     state.base.health = state.base.maxHealth;
     state.base.storage = 0;
     state.hazards.length = 0;
     state.effects.length = 0;
     state.hazardTimer = 2.0;
+    for (const r of state.resources) r.amount = r.maxAmount;
     updateBaseHealth(0);
     updateScoreHUD(0);
     initFleet();
@@ -1368,7 +1402,7 @@
     gameStarted = true;
     if (menuOverlay) menuOverlay.classList.add("hidden");
     if (levelCompleteOverlay) levelCompleteOverlay.classList.add("hidden");
-    statusText.textContent = "MISSION ACTIVE";
+    statusText.textContent = `LEVEL ${currentLevel} ACTIVE`;
   }
 
   function init() {
@@ -1384,12 +1418,13 @@
     if (btnProtect) {
       btnProtect.addEventListener("click", () => assignDroneTask(getSelectedDrone(), "protect"));
     }
-    if (btnPlay) btnPlay.addEventListener("click", startGame);
+    if (btnPlay) btnPlay.addEventListener("click", () => startGame(1));
     if (btnInstructions) btnInstructions.addEventListener("click", () => showMenuPanel("instructions"));
     if (btnSettings) btnSettings.addEventListener("click", () => showMenuPanel("settings"));
     if (btnBackFromInstructions) btnBackFromInstructions.addEventListener("click", () => showMenuPanel("main"));
     if (btnBackFromSettings) btnBackFromSettings.addEventListener("click", () => showMenuPanel("main"));
-    if (btnReplay) btnReplay.addEventListener("click", startGame);
+    if (btnNextLevel) btnNextLevel.addEventListener("click", () => startGame(currentLevel + 1));
+    if (btnReplay) btnReplay.addEventListener("click", () => startGame(currentLevel));
     if (btnReturnMenu) {
       btnReturnMenu.addEventListener("click", () => {
         gameStarted = false;

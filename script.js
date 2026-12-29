@@ -19,7 +19,79 @@
     aspectRatio: 16 / 9,
   };
 
-  // Strategy map layout
+  // Drone type definitions for reusable creation & distinct visual identities
+  const DRONE_TYPES = {
+    scout: {
+      role: "Scout",
+      color: "#38bdf8",
+      glowColor: "rgba(56, 189, 248, 0.35)",
+      radius: 12,
+      speed: 115,
+    },
+    harvester: {
+      role: "Harvester",
+      color: "#fbbf24",
+      glowColor: "rgba(251, 191, 36, 0.35)",
+      radius: 14,
+      speed: 85,
+    },
+    carrier: {
+      role: "Carrier",
+      color: "#34d399",
+      glowColor: "rgba(52, 211, 153, 0.35)",
+      radius: 15,
+      speed: 70,
+    },
+  };
+
+  /**
+   * Reusable drone factory function.
+   * New drones can be added without duplicating structure or logic.
+   */
+  function createDrone({
+    id,
+    type = "scout",
+    x = 135,
+    y = 270,
+    task = "Standby",
+    active = true,
+    destination = null,
+    angle = 0,
+    phase = 0,
+  }) {
+    const spec = DRONE_TYPES[type] || DRONE_TYPES.scout;
+    return {
+      id,
+      type,
+      role: spec.role,
+      color: spec.color,
+      glowColor: spec.glowColor,
+      radius: spec.radius,
+      x,
+      y,
+      speed: spec.speed,
+      task,
+      active,
+      destination,
+      angle,
+      phase,
+    };
+  }
+
+  /** Keeps a drone inside the playable arena boundaries. */
+  function clampDroneToWorld(drone) {
+    const pad = 16 + drone.radius;
+    drone.x = Math.max(pad, Math.min(WORLD.width - pad, drone.x));
+    drone.y = Math.max(pad, Math.min(WORLD.height - pad, drone.y));
+  }
+
+  /** Adds a new drone to the fleet using the shared factory. */
+  function spawnDrone(config) {
+    const drone = createDrone(config);
+    clampDroneToWorld(drone);
+    state.drones.push(drone);
+    return drone;
+  }
   const state = {
     base: {
       x: 135,
@@ -82,12 +154,57 @@
         ],
       },
     ],
-    drones: [
-      { x: 250, y: 210, radius: 12, phase: 0, angle: -0.35, color: "#38bdf8" },
-      { x: 280, y: 270, radius: 14, phase: 1.2, angle: 0, color: "#34d399" },
-      { x: 250, y: 330, radius: 12, phase: 2.4, angle: 0.45, color: "#38bdf8" },
-    ],
+    drones: [],
   };
+
+  // Initialize the fleet using reusable drone definitions
+  function initFleet() {
+    state.drones.length = 0;
+    spawnDrone({
+      id: "D-01",
+      type: "scout",
+      x: 245,
+      y: 195,
+      task: "Recon",
+      active: true,
+      destination: { x: 775, y: 145 },
+      angle: -0.35,
+      phase: 0,
+    });
+    spawnDrone({
+      id: "D-02",
+      type: "carrier",
+      x: 278,
+      y: 270,
+      task: "Transport",
+      active: true,
+      destination: { x: 815, y: 275 },
+      angle: 0,
+      phase: 1.2,
+    });
+    spawnDrone({
+      id: "D-03",
+      type: "harvester",
+      x: 245,
+      y: 345,
+      task: "Harvest",
+      active: true,
+      destination: { x: 755, y: 405 },
+      angle: 0.45,
+      phase: 2.4,
+    });
+    spawnDrone({
+      id: "D-04",
+      type: "scout",
+      x: 195,
+      y: 145,
+      task: "Idle",
+      active: false,
+      destination: { x: 135, y: 270 },
+      angle: 0.1,
+      phase: 3.1,
+    });
+  }
 
   let lastTime = performance.now();
   let fpsTimer = 0;
@@ -402,38 +519,108 @@
     ctx.restore();
   }
 
-  /** Draws the drone fleet ready for deployment. */
+  /** Updates all drones (bounds clamping and destination orientation). */
+  function updateDrones() {
+    for (const drone of state.drones) {
+      clampDroneToWorld(drone);
+      if (drone.destination) {
+        drone.angle = Math.atan2(
+          drone.destination.y - drone.y,
+          drone.destination.x - drone.x
+        );
+      }
+    }
+  }
+
+  /** Renders a single drone with its role-specific hull shape and status badge. */
+  function drawDrone(drone, time) {
+    const hoverY = drone.y + Math.sin(time * 0.003 + drone.phase) * (drone.active ? 5 : 2);
+    const r = drone.radius;
+
+    // Destination link line for active drones
+    if (drone.active && drone.destination) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      ctx.moveTo(drone.x, hoverY);
+      ctx.lineTo(drone.destination.x, drone.destination.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Soft ambient glow
+    const glow = ctx.createRadialGradient(drone.x, hoverY, 2, drone.x, hoverY, r * 2.3);
+    glow.addColorStop(0, drone.active ? drone.glowColor : "rgba(148, 163, 184, 0.2)");
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(drone.x, hoverY, r * 2.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Role-specific hull
+    ctx.save();
+    ctx.translate(drone.x, hoverY);
+    ctx.rotate(Math.PI / 2 + drone.angle);
+    ctx.globalAlpha = drone.active ? 1 : 0.55;
+    ctx.fillStyle = drone.color;
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1.5;
+
+    ctx.beginPath();
+    if (drone.type === "scout") {
+      // Sleek delta wing
+      ctx.moveTo(0, -r * 1.15);
+      ctx.lineTo(r * 0.9, r * 0.85);
+      ctx.lineTo(0, r * 0.45);
+      ctx.lineTo(-r * 0.9, r * 0.85);
+    } else if (drone.type === "harvester") {
+      // Wide hexagonal utility drone
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i - Math.PI / 2;
+        const px = Math.cos(a) * r * 0.95;
+        const py = Math.sin(a) * r * 0.95;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+    } else {
+      // Twin-pod carrier chassis
+      ctx.moveTo(0, -r * 0.95);
+      ctx.lineTo(r * 0.95, -r * 0.2);
+      ctx.lineTo(r * 0.85, r * 0.9);
+      ctx.lineTo(-r * 0.85, r * 0.9);
+      ctx.lineTo(-r * 0.95, -r * 0.2);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Cockpit / core dot
+    ctx.fillStyle = "#ecfeff";
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.15, Math.max(2.2, r * 0.22), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Callsign & task label
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = drone.active ? "#e2e8f0" : "#94a3b8";
+    ctx.fillText(drone.id, drone.x, hoverY + r + 5);
+
+    ctx.font = '600 9px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = drone.active ? drone.color : "#64748b";
+    ctx.fillText(drone.task.toUpperCase(), drone.x, hoverY + r + 17);
+    ctx.restore();
+  }
+
+  /** Renders all drones in the fleet. */
   function drawDrones(drones, time) {
     for (const drone of drones) {
-      const hoverY = drone.y + Math.sin(time * 0.003 + drone.phase) * 5;
-
-      const glow = ctx.createRadialGradient(
-        drone.x,
-        hoverY,
-        2,
-        drone.x,
-        hoverY,
-        drone.radius * 2.2
-      );
-      glow.addColorStop(0, "rgba(56, 189, 248, 0.35)");
-      glow.addColorStop(1, "rgba(56, 189, 248, 0)");
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(drone.x, hoverY, drone.radius * 2.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.save();
-      ctx.translate(drone.x, hoverY);
-      ctx.rotate(Math.PI / 2 + drone.angle);
-      ctx.fillStyle = drone.color;
-      ctx.beginPath();
-      ctx.moveTo(0, -drone.radius);
-      ctx.lineTo(drone.radius * 0.9, drone.radius * 0.8);
-      ctx.lineTo(0, drone.radius * 0.45);
-      ctx.lineTo(-drone.radius * 0.9, drone.radius * 0.8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      drawDrone(drone, time);
     }
   }
 
@@ -452,6 +639,7 @@
     const dt = now - lastTime;
     lastTime = now;
 
+    updateDrones();
     render(now);
 
     frameCount += 1;
@@ -467,9 +655,10 @@
   }
 
   function init() {
+    initFleet();
     resizeCanvas();
     window.addEventListener("resize", resizeCanvas);
-    statusText.textContent = "ENVIRONMENT ONLINE";
+    statusText.textContent = `FLEET READY (${state.drones.length} DRONES)`;
     requestAnimationFrame(gameLoop);
   }
 

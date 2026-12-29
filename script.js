@@ -78,6 +78,7 @@
     1: { resourceGoal: 3, quotas: { solar: 1, ore: 1, data: 1 }, minDefenders: 1, hazardInterval: 4.2, timeLimit: 120 },
     2: { resourceGoal: 6, quotas: { solar: 2, ore: 2, data: 2 }, minDefenders: 2, hazardInterval: 3.1, timeLimit: 120 },
     3: { resourceGoal: 9, quotas: { solar: 3, ore: 3, data: 3 }, minDefenders: 2, hazardInterval: 2.4, timeLimit: 95 },
+    4: { resourceGoal: 12, quotas: { solar: 4, ore: 4, data: 4 }, minDefenders: 2, hazardInterval: 1.9, timeLimit: 110 },
   };
 
   function getLevelConfig() {
@@ -1312,7 +1313,11 @@
       levelCompleted = true;
       gameStarted = false;
       const titleEl = levelCompleteOverlay?.querySelector(".menu-title");
-      if (titleEl) titleEl.textContent = `LEVEL ${currentLevel} COMPLETE`;
+      if (titleEl) {
+        titleEl.textContent = LEVELS[currentLevel + 1]
+          ? `LEVEL ${currentLevel} COMPLETE`
+          : "VICTORY — FLEET COMPLETE";
+      }
       if (completeSummary) {
         completeSummary.textContent = `Score: ${score} • Resources: ${collectedResources.total} • Base HP: ${Math.round(
           (state.base.health / state.base.maxHealth) * 100
@@ -1398,7 +1403,27 @@
 
   /** Applies level-specific resource locations, obstacles, and routes. */
   function applyLevelLayout(levelNum) {
-    if (levelNum >= 3) {
+    if (levelNum >= 4) {
+      state.resourceZones = [
+        { id: "SECTOR A", x: 785, y: 105, radius: 46, color: "#38bdf8" },
+        { id: "SECTOR B", x: 860, y: 230, radius: 46, color: "#34d399" },
+        { id: "SECTOR C", x: 815, y: 380, radius: 46, color: "#fbbf24" },
+        { id: "SECTOR D", x: 660, y: 455, radius: 44, color: "#c084fc" },
+      ];
+      state.resources = [
+        { id: "R-A", kind: "data", label: "DATA", x: 785, y: 105, radius: 13, amount: 6, maxAmount: 6, phase: 0.4, color: "#38bdf8" },
+        { id: "R-B", kind: "solar", label: "SOLAR", x: 860, y: 230, radius: 14, amount: 6, maxAmount: 6, phase: 1.8, color: "#34d399" },
+        { id: "R-C", kind: "ore", label: "ORE", x: 815, y: 380, radius: 14, amount: 6, maxAmount: 6, phase: 3.1, color: "#fbbf24" },
+        { id: "R-D", kind: "data", label: "CORE", x: 660, y: 455, radius: 13, amount: 6, maxAmount: 6, phase: 4.2, color: "#c084fc" },
+      ];
+      state.obstacles = [
+        { x: 320, y: 85, w: 60, h: 100, label: "WALL-01" },
+        { x: 345, y: 365, w: 64, h: 90, label: "WALL-02" },
+        { x: 435, y: 165, w: 54, h: 58, label: "STORM-1", moving: true, baseY: 165, amp: 85, freq: 1.85, phase: 0 },
+        { x: 545, y: 270, w: 56, h: 58, label: "STORM-2", moving: true, baseY: 270, amp: 120, freq: 1.55, phase: 1.8 },
+        { x: 655, y: 210, w: 52, h: 56, label: "STORM-3", moving: true, baseY: 210, amp: 95, freq: 1.7, phase: 3.6 },
+      ];
+    } else if (levelNum === 3) {
       state.resourceZones = [
         { id: "SECTOR A", x: 760, y: 110, radius: 46, color: "#38bdf8" },
         { id: "SECTOR B", x: 850, y: 235, radius: 48, color: "#34d399" },
@@ -1508,7 +1533,7 @@
     if (effectsToggle) {
       effectsEnabled = effectsToggle.checked;
     }
-    if (phaseBadge) phaseBadge.textContent = `PHASE 19 • LVL ${currentLevel}`;
+    if (phaseBadge) phaseBadge.textContent = `PHASE 20 • LVL ${currentLevel}`;
     score = 0;
     remainingTime = cfg.timeLimit;
     levelCompleted = false;

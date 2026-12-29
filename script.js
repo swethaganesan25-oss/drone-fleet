@@ -206,6 +206,7 @@
     state.base.storage = collectedResources.total;
     state.base.deliveryFlash = 1;
     updateScoreHUD(amount * 100 * currentLevel);
+    SoundFX.play("deposit");
     spawnEffect(state.base.x, state.base.y, "#34d399", 10);
     updateResourceHUD();
   }
@@ -287,6 +288,54 @@
     hazards: [],
     hazardTimer: 2.5,
     effects: [],
+  };
+
+  // Lightweight Web Audio API sound synthesizer (no external files required)
+  const SoundFX = {
+    ctx: null,
+    enabled: true,
+    ensureContext() {
+      if (!this.enabled) return null;
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === "suspended") this.ctx.resume();
+      return this.ctx;
+    },
+    tone(freq, duration = 0.1, type = "sine", gainVal = 0.08, delay = 0) {
+      const ac = this.ensureContext();
+      if (!ac) return;
+      const now = ac.currentTime + delay;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    },
+    play(kind) {
+      if (kind === "select") {
+        this.tone(520, 0.08, "triangle", 0.06);
+      } else if (kind === "collect") {
+        this.tone(660, 0.1, "sine", 0.07);
+        this.tone(880, 0.12, "sine", 0.06, 0.06);
+      } else if (kind === "deposit") {
+        this.tone(587, 0.1, "triangle", 0.07);
+        this.tone(784, 0.14, "triangle", 0.07, 0.07);
+      } else if (kind === "intercept") {
+        this.tone(320, 0.09, "square", 0.04);
+      } else if (kind === "complete") {
+        this.tone(523, 0.14, "triangle", 0.08, 0);
+        this.tone(659, 0.14, "triangle", 0.08, 0.12);
+        this.tone(784, 0.28, "triangle", 0.09, 0.24);
+      }
+    },
   };
 
   /** Spawns a lightweight burst effect for collection, delivery, or interception feedback. */
@@ -793,6 +842,7 @@
         drone.task = "Returning";
         drone.destination = { x: state.base.x, y: state.base.y };
         drone.arrived = false;
+        SoundFX.play("collect");
         spawnEffect(res.x, res.y, res.color, 8);
         return;
       }
@@ -1004,6 +1054,8 @@
 
     if (closest) {
       selectedDroneId = closest.id;
+      SoundFX.play("select");
+      spawnEffect(closest.x, closest.y, "#38bdf8", 6);
       updateSelectionUI();
     }
   }
@@ -1210,6 +1262,7 @@
       }
       if (intercepted) {
         updateScoreHUD(50 * currentLevel);
+        SoundFX.play("intercept");
         spawnEffect(h.x, h.y, "#38bdf8", 10);
         state.hazards.splice(i, 1);
         continue;
@@ -1324,6 +1377,8 @@
     ) {
       levelCompleted = true;
       gameStarted = false;
+      SoundFX.play("complete");
+      spawnEffect(state.base.x, state.base.y, "#34d399", 18);
       const timeBonus = Math.round(remainingTime * 5);
       const hpBonus = Math.round(state.base.health * 3);
       updateScoreHUD(timeBonus + hpBonus);
@@ -1567,7 +1622,7 @@
     if (effectsToggle) {
       effectsEnabled = effectsToggle.checked;
     }
-    if (phaseBadge) phaseBadge.textContent = `PHASE 23 • LVL ${currentLevel}`;
+    if (phaseBadge) phaseBadge.textContent = `PHASE 24 • LVL ${currentLevel}`;
     score = 0;
     defenseBonusAwarded = false;
     isPaused = false;

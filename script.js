@@ -13,6 +13,7 @@
   const statusText = document.getElementById("statusText");
   const resourceCounter = document.getElementById("resourceCounter");
   const baseHealthText = document.getElementById("baseHealthText");
+  const protectionText = document.getElementById("protectionText");
   const selectedDroneText = document.getElementById("selectedDroneText");
   const btnCollect = document.getElementById("btnCollect");
   const btnProtect = document.getElementById("btnProtect");
@@ -209,6 +210,8 @@
       },
     ],
     drones: [],
+    hazards: [],
+    hazardTimer: 2.5,
   };
 
   // Initialize the fleet using reusable drone definitions
@@ -944,6 +947,93 @@
     }
   }
 
+  /** Returns the protection tier label based on active defensive drones. */
+  function getProtectionStatus(defenderCount, collectorCount) {
+    if (defenderCount === 0) return { label: "UNPROTECTED", color: "#f87171" };
+    if (collectorCount === 0) return { label: "OVER-DEFENDED", color: "#fbbf24" };
+    if (defenderCount === 1) return { label: "GUARDED", color: "#38bdf8" };
+    return { label: "FORTIFIED", color: "#34d399" };
+  }
+
+  /** Updates protection status and hazards (abstract energy orbs drifting toward HQ BASE). */
+  function updateHazards(dtSec) {
+    state.hazardTimer -= dtSec;
+    if (state.hazardTimer <= 0) {
+      state.hazardTimer = 4.2;
+      const spawnY = 80 + Math.random() * (WORLD.height - 160);
+      state.hazards.push({
+        x: WORLD.width - 18,
+        y: spawnY,
+        radius: 8,
+        speed: 62 + Math.random() * 24,
+      });
+    }
+
+    const defenders = state.drones.filter(
+      (d) => d.active && d.missionState === "protect"
+    );
+    const collectors = state.drones.filter(
+      (d) => d.active && (d.missionState === "toResource" || d.missionState === "toBase")
+    );
+    const prot = getProtectionStatus(defenders.length, collectors.length);
+    if (protectionText) {
+      protectionText.textContent = `DEF: ${prot.label} (${defenders.length})`;
+      protectionText.style.color = prot.color;
+    }
+
+    for (let i = state.hazards.length - 1; i >= 0; i--) {
+      const h = state.hazards[i];
+      const dx = state.base.x - h.x;
+      const dy = state.base.y - h.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.01) {
+        h.x += (dx / dist) * h.speed * dtSec;
+        h.y += (dy / dist) * h.speed * dtSec;
+      }
+
+      // Check interception by defensive drones orbiting the base
+      let intercepted = false;
+      for (const d of defenders) {
+        if (Math.hypot(d.x - h.x, d.y - h.y) <= d.radius + h.radius + 18) {
+          intercepted = true;
+          break;
+        }
+      }
+      if (intercepted) {
+        state.hazards.splice(i, 1);
+        continue;
+      }
+
+      // Hazard reaches the base
+      if (dist <= state.base.radius + h.radius) {
+        const dmg = defenders.length === 0 ? 12 : defenders.length === 1 ? 5 : 2;
+        updateBaseHealth(-dmg);
+        state.hazards.splice(i, 1);
+      }
+    }
+  }
+
+  /** Draws abstract incoming hazards heading toward the base. */
+  function drawHazards(hazards, time) {
+    ctx.save();
+    for (const h of hazards) {
+      const pulse = 1 + Math.sin(time * 0.01 + h.x) * 0.15;
+      const glow = ctx.createRadialGradient(h.x, h.y, 1, h.x, h.y, h.radius * 2.4);
+      glow.addColorStop(0, "rgba(248, 113, 113, 0.7)");
+      glow.addColorStop(1, "rgba(248, 113, 113, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.radius * 2.4 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#f87171";
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   /** Renders all environment layers in depth order. */
   function render(time) {
     drawBackground(time);
@@ -952,6 +1042,7 @@
     drawBase(state.base, time);
     drawObstacles(state.obstacles);
     drawResources(state.resources, time);
+    drawHazards(state.hazards, time);
     drawDrones(state.drones, time);
   }
 
@@ -962,6 +1053,7 @@
     const dtSec = Math.min(dt, 100) / 1000;
 
     updateDrones(dtSec);
+    updateHazards(dtSec);
     render(now);
 
     frameCount += 1;

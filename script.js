@@ -75,9 +75,9 @@
 
   // Level configurations reusing the same core systems
   const LEVELS = {
-    1: { resourceGoal: 3, minDefenders: 1, hazardInterval: 4.2, timeLimit: 120 },
-    2: { resourceGoal: 6, minDefenders: 2, hazardInterval: 3.1, timeLimit: 120 },
-    3: { resourceGoal: 9, minDefenders: 2, hazardInterval: 2.4, timeLimit: 95 },
+    1: { resourceGoal: 3, quotas: { solar: 1, ore: 1, data: 1 }, minDefenders: 1, hazardInterval: 4.2, timeLimit: 120 },
+    2: { resourceGoal: 6, quotas: { solar: 2, ore: 2, data: 2 }, minDefenders: 2, hazardInterval: 3.1, timeLimit: 120 },
+    3: { resourceGoal: 9, quotas: { solar: 3, ore: 3, data: 3 }, minDefenders: 2, hazardInterval: 2.4, timeLimit: 95 },
   };
 
   function getLevelConfig() {
@@ -176,7 +176,8 @@
 
   function updateResourceHUD() {
     if (!resourceCounter) return;
-    resourceCounter.textContent = `${collectedResources.total} (S${collectedResources.solar} O${collectedResources.ore} D${collectedResources.data})`;
+    const q = getLevelConfig().quotas;
+    resourceCounter.textContent = `${collectedResources.total} (S${collectedResources.solar}/${q.solar} O${collectedResources.ore}/${q.ore} D${collectedResources.data}/${q.data})`;
   }
 
   /** Reusable function to update base health and refresh the HUD. */
@@ -771,9 +772,16 @@
   /** Handles drone arrival for the resource collection -> return -> deposit loop. */
   function handleDroneArrival(drone) {
     if (drone.missionState === "toResource") {
+      // Prevent picking up more than one unit or collecting from an empty node
+      if (drone.cargo > 0) {
+        drone.missionState = "toBase";
+        drone.task = "Returning";
+        drone.destination = { x: state.base.x, y: state.base.y };
+        return;
+      }
       const res = state.resources.find((r) => r.id === drone.targetResourceId);
       if (res && res.amount > 0) {
-        res.amount -= 1;
+        res.amount = Math.max(0, res.amount - 1);
         drone.cargo = 1;
         drone.cargoKind = res.kind;
         drone.missionState = "toBase";
@@ -1287,11 +1295,17 @@
   function checkLevelComplete() {
     if (!gameStarted || levelCompleted) return;
     const cfg = getLevelConfig();
+    const q = cfg.quotas;
     const defenders = state.drones.filter(
       (d) => d.active && d.missionState === "protect"
     ).length;
+    const quotasMet =
+      collectedResources.solar >= q.solar &&
+      collectedResources.ore >= q.ore &&
+      collectedResources.data >= q.data;
     if (
       collectedResources.total >= cfg.resourceGoal &&
+      quotasMet &&
       defenders >= cfg.minDefenders &&
       state.base.health > 0
     ) {
@@ -1494,7 +1508,7 @@
     if (effectsToggle) {
       effectsEnabled = effectsToggle.checked;
     }
-    if (phaseBadge) phaseBadge.textContent = `PHASE 18 • LVL ${currentLevel}`;
+    if (phaseBadge) phaseBadge.textContent = `PHASE 19 • LVL ${currentLevel}`;
     score = 0;
     remainingTime = cfg.timeLimit;
     levelCompleted = false;

@@ -72,6 +72,11 @@
   const btnResumeOverlay = document.getElementById("btnResumeOverlay");
   const btnRestartOverlay = document.getElementById("btnRestartOverlay");
   const btnPauseMenu = document.getElementById("btnPauseMenu");
+  const gameOverOverlay = document.getElementById("gameOverOverlay");
+  const gameOverTitle = document.getElementById("gameOverTitle");
+  const gameOverSummary = document.getElementById("gameOverSummary");
+  const btnTryAgain = document.getElementById("btnTryAgain");
+  const btnGameOverMenu = document.getElementById("btnGameOverMenu");
   const phaseBadge = document.querySelector(".phase-badge");
 
   let gameStarted = false;
@@ -1438,6 +1443,28 @@
     }
   }
 
+  /** Checks failure conditions (base destroyed or timer expired). */
+  function checkGameOver() {
+    if (!gameStarted || levelCompleted) return;
+    let reason = null;
+    if (state.base.health <= 0) {
+      reason = "HQ BASE DESTROYED";
+    } else if (remainingTime <= 0) {
+      reason = "TIME EXPIRED";
+    }
+    if (!reason) return;
+
+    gameStarted = false;
+    isPaused = false;
+    SoundFX.tone(190, 0.35, "sawtooth", 0.08);
+    if (gameOverTitle) gameOverTitle.textContent = reason;
+    if (gameOverSummary) {
+      gameOverSummary.textContent = `Level ${currentLevel} Failed • Final Score: ${score} • Resources: ${collectedResources.total}/${getLevelConfig().resourceGoal}`;
+    }
+    if (gameOverOverlay) gameOverOverlay.classList.remove("hidden");
+    statusText.textContent = reason;
+  }
+
   /** Updates all simulation state cleanly before rendering. */
   function update(dtSec) {
     if (!gameStarted || isPaused) return;
@@ -1447,6 +1474,7 @@
     updateHazards(dtSec);
     updateEffects(dtSec);
     updateActiveDronesHUD();
+    checkGameOver();
     checkLevelComplete();
   }
 
@@ -1616,12 +1644,13 @@
     if (effectsToggle) {
       effectsEnabled = effectsToggle.checked;
     }
-    if (phaseBadge) phaseBadge.textContent = `PHASE 25 • LVL ${currentLevel}`;
+    if (phaseBadge) phaseBadge.textContent = `PHASE 26 • LVL ${currentLevel}`;
     score = 0;
     defenseBonusAwarded = false;
     isPaused = false;
     if (btnPause) btnPause.textContent = "Pause";
     if (pauseOverlay) pauseOverlay.classList.add("hidden");
+    if (gameOverOverlay) gameOverOverlay.classList.add("hidden");
     remainingTime = cfg.timeLimit;
     if (timerText) {
       timerText.textContent = formatTime(remainingTime);
@@ -1668,6 +1697,17 @@
         isPaused = false;
         if (pauseOverlay) pauseOverlay.classList.add("hidden");
         if (btnPause) btnPause.textContent = "Pause";
+        showMenuPanel("main");
+        if (menuOverlay) menuOverlay.classList.remove("hidden");
+        statusText.textContent = "AWAITING LAUNCH";
+      });
+    }
+    if (btnTryAgain) btnTryAgain.addEventListener("click", () => startGame(currentLevel));
+    if (btnGameOverMenu) {
+      btnGameOverMenu.addEventListener("click", () => {
+        gameStarted = false;
+        isPaused = false;
+        if (gameOverOverlay) gameOverOverlay.classList.add("hidden");
         showMenuPanel("main");
         if (menuOverlay) menuOverlay.classList.remove("hidden");
         statusText.textContent = "AWAITING LAUNCH";

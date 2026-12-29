@@ -73,12 +73,12 @@
   let hazardInterval = 4.2;
   let currentLevel = 1;
 
-  // Level configurations reusing the same core systems
+  // Progressive difficulty balancing across all four playable levels
   const LEVELS = {
-    1: { resourceGoal: 3, quotas: { solar: 1, ore: 1, data: 1 }, minDefenders: 1, hazardInterval: 4.2, timeLimit: 120 },
-    2: { resourceGoal: 6, quotas: { solar: 2, ore: 2, data: 2 }, minDefenders: 2, hazardInterval: 3.1, timeLimit: 120 },
-    3: { resourceGoal: 9, quotas: { solar: 3, ore: 3, data: 3 }, minDefenders: 2, hazardInterval: 2.4, timeLimit: 95 },
-    4: { resourceGoal: 12, quotas: { solar: 4, ore: 4, data: 4 }, minDefenders: 2, hazardInterval: 1.9, timeLimit: 110 },
+    1: { resourceGoal: 3, quotas: { solar: 1, ore: 1, data: 1 }, minDefenders: 1, hazardInterval: 5.0, hazardSpeed: 52, timeLimit: 135 },
+    2: { resourceGoal: 6, quotas: { solar: 2, ore: 2, data: 2 }, minDefenders: 1, hazardInterval: 3.6, hazardSpeed: 64, timeLimit: 125 },
+    3: { resourceGoal: 9, quotas: { solar: 3, ore: 3, data: 3 }, minDefenders: 2, hazardInterval: 2.8, hazardSpeed: 74, timeLimit: 115 },
+    4: { resourceGoal: 12, quotas: { solar: 4, ore: 4, data: 4 }, minDefenders: 2, hazardInterval: 2.2, hazardSpeed: 82, timeLimit: 120 },
   };
 
   function getLevelConfig() {
@@ -1164,12 +1164,13 @@
     state.hazardTimer -= dtSec;
     if (state.hazardTimer <= 0) {
       state.hazardTimer = hazardInterval;
+      const baseSpeed = getLevelConfig().hazardSpeed || 62;
       const spawnY = 80 + Math.random() * (WORLD.height - 160);
       state.hazards.push({
         x: WORLD.width - 18,
         y: spawnY,
         radius: 8,
-        speed: 62 + Math.random() * 24,
+        speed: baseSpeed + Math.random() * 18,
       });
     }
 
@@ -1533,7 +1534,7 @@
     if (effectsToggle) {
       effectsEnabled = effectsToggle.checked;
     }
-    if (phaseBadge) phaseBadge.textContent = `PHASE 20 • LVL ${currentLevel}`;
+    if (phaseBadge) phaseBadge.textContent = `PHASE 21 • LVL ${currentLevel}`;
     score = 0;
     remainingTime = cfg.timeLimit;
     levelCompleted = false;

@@ -519,16 +519,41 @@
     ctx.restore();
   }
 
-  /** Updates all drones (bounds clamping and destination orientation). */
-  function updateDrones() {
-    for (const drone of state.drones) {
-      clampDroneToWorld(drone);
-      if (drone.destination) {
-        drone.angle = Math.atan2(
-          drone.destination.y - drone.y,
-          drone.destination.x - drone.x
-        );
+  /** Moves a drone smoothly toward its destination at a constant speed. */
+  function moveDrone(drone, dtSec) {
+    if (!drone.active || !drone.destination) return;
+
+    const dx = drone.destination.x - drone.x;
+    const dy = drone.destination.y - drone.y;
+    const distance = Math.hypot(dx, dy);
+    const step = drone.speed * dtSec;
+
+    if (distance <= step || distance < 1.5) {
+      // Snap cleanly to the destination and stop
+      drone.x = drone.destination.x;
+      drone.y = drone.destination.y;
+      drone.moving = false;
+      if (!drone.arrived) {
+        drone.arrived = true;
+        drone.task = "Arrived";
       }
+      return;
+    }
+
+    const dirX = dx / distance;
+    const dirY = dy / distance;
+    drone.x += dirX * step;
+    drone.y += dirY * step;
+    drone.angle = Math.atan2(dy, dx);
+    drone.moving = true;
+    drone.arrived = false;
+  }
+
+  /** Updates all drones (smooth movement, bounds clamping, and orientation). */
+  function updateDrones(dtSec) {
+    for (const drone of state.drones) {
+      moveDrone(drone, dtSec);
+      clampDroneToWorld(drone);
     }
   }
 
@@ -601,6 +626,18 @@
     ctx.beginPath();
     ctx.arc(0, -r * 0.15, Math.max(2.2, r * 0.22), 0, Math.PI * 2);
     ctx.fill();
+
+    // Thruster flame when moving
+    if (drone.moving) {
+      const flame = r * (0.45 + Math.sin(time * 0.03 + drone.phase) * 0.18);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.85)";
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.24, r * 0.72);
+      ctx.lineTo(0, r * 0.72 + flame);
+      ctx.lineTo(r * 0.24, r * 0.72);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
 
     // Callsign & task label
@@ -638,8 +675,10 @@
   function gameLoop(now) {
     const dt = now - lastTime;
     lastTime = now;
+    // Clamp delta time so tab switches do not cause drones to teleport
+    const dtSec = Math.min(dt, 100) / 1000;
 
-    updateDrones();
+    updateDrones(dtSec);
     render(now);
 
     frameCount += 1;
@@ -647,6 +686,11 @@
     if (fpsTimer >= 500) {
       const fps = Math.round((frameCount * 1000) / fpsTimer);
       fpsCounter.textContent = `FPS: ${fps}`;
+      const movingCount = state.drones.filter((d) => d.moving).length;
+      statusText.textContent =
+        movingCount > 0
+          ? `${movingCount} DRONE${movingCount > 1 ? "S" : ""} EN ROUTE`
+          : "ALL ACTIVE DRONES AT TARGET";
       frameCount = 0;
       fpsTimer = 0;
     }
